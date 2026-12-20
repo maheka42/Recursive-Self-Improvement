@@ -1,0 +1,63 @@
+{
+  "source_datasets": {
+    "search": "data/search.jsonl",
+    "heldout": "data/heldout.jsonl"
+  },
+  "failure_assessment": [
+    {
+      "dataset": "search",
+      "question_id": 7,
+      "baseline_expected": 3982,
+      "baseline_predicted": 3865.09,
+      "api_error_recorded": false,
+      "baseline_raw_response_available": false,
+      "classification": [
+        "ambiguous_question_wording",
+        "potentially_incorrect_expected_answer"
+      ],
+      "assessment": "The question gives a yearly rate and monthly deposits but does not state compounding frequency or deposit timing. The reference solution groups monthly deposits into annual sums and applies annual interest to those sums; monthly-compound calculations produce a different total. The saved baseline has no raw response, so an extraction defect cannot be independently ruled out from that record."
+    },
+    {
+      "dataset": "search",
+      "question_id": 16,
+      "baseline_expected": 260,
+      "baseline_predicted": 100,
+      "api_error_recorded": false,
+      "baseline_raw_response_available": false,
+      "classification": [
+        "ambiguous_question_wording"
+      ],
+      "assessment": "The phrase describing five pairs at two-thirds of the high-heel price can refer to each pair or to the five-pair set. The reference solution chooses the per-pair reading. The saved baseline has no raw response, so parser behavior cannot be independently inspected."
+    },
+    {
+      "dataset": "heldout",
+      "question_id": 25,
+      "baseline_expected": 192,
+      "baseline_predicted": 176,
+      "api_error_recorded": false,
+      "baseline_raw_response_available": false,
+      "classification": [
+        "ambiguous_question_wording",
+        "potentially_incorrect_expected_answer"
+      ],
+      "assessment": "The prompt says ten stalls initially have cows, then distributes new cows among twenty stalls. The reference solution divides by ten, contradicting the stated twenty-stall distribution. An existing alternate result uses division by twenty and gives 176 for eight initially populated stalls. The baseline raw response is absent."
+    }
+  ],
+  "exclusions": [
+    {
+      "dataset": "search",
+      "question_id": 7,
+      "reason": "Underspecified interest compounding and deposit timing make the expected amount dependent on unstated assumptions."
+    },
+    {
+      "dataset": "search",
+      "question_id": 16,
+      "reason": "The price fraction can modify either each individual pair or the total set; the question does not disambiguate."
+    },
+    {
+      "dataset": "heldout",
+      "question_id": 25,
+      "reason": "The prompt's ten-versus-twenty stall counts conflict, and the reference solution divides new cows by ten instead of the stated twenty."
+    }
+  ]
+}

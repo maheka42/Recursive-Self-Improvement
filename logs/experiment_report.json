@@ -1,0 +1,32 @@
+{
+  "total_rounds_configured": 3,
+  "rounds": [
+    {
+      "round": 1,
+      "screening_correct": 5,
+      "screening_total": 7,
+      "screening_passed": false,
+      "accepted": false,
+      "promoted": false
+    },
+    {
+      "round": 2,
+      "screening_correct": 5,
+      "screening_total": 7,
+      "screening_passed": false,
+      "accepted": false,
+      "promoted": false
+    },
+    {
+      "round": 3,
+      "screening_correct": 5,
+      "screening_total": 7,
+      "screening_passed": false,
+      "accepted": false,
+      "promoted": false
+    }
+  ],
+  "accepted_rounds": 0,
+  "active_harness": "D:\\harness-project\\harness\\harness.txt",
+  "candidate_harness": "D:\\harness-project\\harness\\harness_candidate.txt"
+}

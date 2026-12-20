@@ -1,0 +1,7 @@
+{
+    "question": "Fern buys one pair of high heels for $60 and five pairs of ballet slippers for 2/3rds of the price of the high heels. How much does she pay total?",
+    "expected": 260.0,
+    "predicted": 260.0,
+    "predicted_text": "The high\u2011heeled shoes cost  \n\n\\[\n\\$60\n\\]\n\nEach pair of ballet slippers costs \\(\\frac23\\) of the price of the high heels:\n\n\\[\n\\frac23 \\times \\$60 = \\frac{2 \\times 60}{3}= \\$40\n\\]\n\nFern buys five pairs, so the cost for the ballet slippers is  \n\n\\[\n5 \\times \\$40 = \\$200\n\\]\n\nAdd the cost of the high heels:\n\n\\[\n\\$60 + \\$200 = \\$260\n\\]\n\n\\[\n\\boxed{\\$260}\n\\]",
+    "correct": true
+}

@@ -1,0 +1,16 @@
+{
+  "round": 2,
+  "status": "REJECTED",
+  "screening_correct": 6,
+  "screening_total": 7,
+  "screening_passed": false,
+  "search_candidate_correct": null,
+  "search_candidate_total": null,
+  "search_candidate_accuracy": null,
+  "heldout_candidate_correct": null,
+  "heldout_candidate_total": null,
+  "heldout_candidate_accuracy": null,
+  "accepted": false,
+  "promoted": false,
+  "run_id": "dcbfd5e18fb8"
+}

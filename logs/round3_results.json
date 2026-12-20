@@ -1,0 +1,8 @@
+{
+  "round": 3,
+  "screening_correct": 5,
+  "screening_total": 7,
+  "screening_passed": false,
+  "accepted": false,
+  "promoted": false
+}

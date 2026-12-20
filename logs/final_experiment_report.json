@@ -1,0 +1,11 @@
+{
+    "experiment": "Self-Improving Harness",
+    "total_rounds_configured": 3,
+    "accepted_rounds": 0,
+    "original_search_accuracy": 93.33333333333333,
+    "final_search_accuracy": 93.33333333333333,
+    "original_heldout_accuracy": 96.66666666666667,
+    "final_heldout_accuracy": 96.66666666666667,
+    "search_improvement": 0.0,
+    "heldout_change": 0.0
+}

@@ -1,0 +1,43 @@
+{
+  "mode": "offline_cached_prediction_replay",
+  "candidate_prompt_evaluated": false,
+  "note": "Candidate stages replay active-baseline predictions as an identity mock; this validates gates only and is not candidate performance evidence.",
+  "clean_counts": {
+    "search_original": 30,
+    "search_included": 28,
+    "heldout_original": 30,
+    "heldout_included": 29,
+    "search_excluded": 2,
+    "heldout_excluded": 1,
+    "screening_questions": 7,
+    "overlap": 0
+  },
+  "search_baseline": {
+    "correct": 28,
+    "total": 28
+  },
+  "heldout_baseline": {
+    "correct": 29,
+    "total": 29
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "status": "REJECTED",
+      "screening_correct": 7,
+      "screening_total": 7,
+      "screening_passed": true,
+      "search_candidate_correct": 28,
+      "search_candidate_total": 28,
+      "search_candidate_accuracy": 100.0,
+      "heldout_candidate_correct": null,
+      "heldout_candidate_total": null,
+      "heldout_candidate_accuracy": null,
+      "accepted": false,
+      "promoted": false,
+      "search_baseline_correct": 28,
+      "rejection_reason": "Search accuracy did not strictly exceed its baseline",
+      "run_id": "8e1785f2357d"
+    }
+  ]
+}

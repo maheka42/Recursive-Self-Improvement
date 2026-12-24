@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from src.download_mmlu_pro import build_splits, normalize_record, stable_source_id, write_jsonl

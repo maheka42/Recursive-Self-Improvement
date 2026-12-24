@@ -34,7 +34,7 @@ def validate(search_file=None, heldout_file=None, expected_count=SPLIT_SIZE):
                 raise ValueError(f"{label} row {index} is not in the Math category.")
             options = row.get("options")
             answer = row.get("answer")
-            if not isinstance(options, list) or len(options) < 4:
+            if not isinstance(options, list) or not 4 <= len(options) <= 10:
                 raise ValueError(f"{label} row {index} has invalid options.")
             if not isinstance(answer, str) or len(answer) != 1 or answer not in "ABCDEFGHIJ":
                 raise ValueError(f"{label} row {index} has an invalid answer label.")

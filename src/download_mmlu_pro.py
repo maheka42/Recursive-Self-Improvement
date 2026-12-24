@@ -34,7 +34,7 @@ def normalize_record(row):
     question = str(row.get("question", "")).strip()
     options = row.get("options")
     answer = str(row.get("answer", "")).strip().upper()
-    if not question or not isinstance(options, (list, tuple)) or len(options) < 4:
+    if not question or not isinstance(options, (list, tuple)) or not 4 <= len(options) <= 10:
         raise ValueError("MMLU-Pro row must contain a question and at least four options.")
     if not all(str(option).strip() for option in options):
         raise ValueError("MMLU-Pro options must be non-empty.")

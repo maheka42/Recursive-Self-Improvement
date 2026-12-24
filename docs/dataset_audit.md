@@ -22,3 +22,7 @@ The clean screening file contains the first seven included search questions in s
 ## Baseline Limit
 
 The original saved baseline rows are filtered to form a clean baseline replay; no new model inference is performed. Search is 28/28 and held-out is 29/29 after these exclusions. These are replayed historical answers, not a fresh evaluation. The clean search baseline is already 100%, so a strict improvement is impossible on this subset. Clean-subset results must not be reported as gains on the original 30-question benchmark.
+
+## Separate MMLU-Pro Math dataset
+
+Phase 1 adds a distinct MMLU-Pro Math pipeline. It writes to `data/mmlu_pro_math/` and does not modify the original GSM8K search, held-out, clean, or screening files. The selected MMLU-Pro source IDs, split seed, and counts are recorded in `dataset_manifest.json`. See [mmlu_pro_math.md](mmlu_pro_math.md) for the source and validation rules.

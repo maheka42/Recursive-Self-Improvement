@@ -59,10 +59,12 @@ def normalize_record(row):
 
 
 def write_jsonl(path, rows):
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return path
 
 
 def build_splits(rows, seed=SEED, split_size=SPLIT_SIZE):

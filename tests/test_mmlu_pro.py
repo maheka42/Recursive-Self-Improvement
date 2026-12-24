@@ -26,7 +26,7 @@ class MMLUProTests(unittest.TestCase):
             "The answer is (C).": "C",
             "Final answer: D": "D",
             "#### B": "B",
-            r"\\boxed{A}": "A",
+            r"\boxed{A}": "A",
             "After checking, the correct option is E.": "E",
             "I choose option J.": "J",
         }

@@ -95,6 +95,8 @@ def run_experiment(
     log_dir=LOG_DIR,
     failure_analysis_fn=None,
     diagnosis_fn=None,
+    screening_question_count=SCREENING_QUESTION_COUNT,
+    min_screening_correct=None,
 ):
     candidate_factory = candidate_factory or revise_candidate
     failure_analysis_fn = failure_analysis_fn or analyze_round_failures
@@ -102,8 +104,17 @@ def run_experiment(
     screening_count = len(read_jsonl(screening_file))
     search_count = len(read_jsonl(search_file))
     heldout_count = len(read_jsonl(heldout_file))
-    if screening_count != SCREENING_QUESTION_COUNT:
-        raise ValueError(f"Screening dataset must contain {SCREENING_QUESTION_COUNT} records")
+    if screening_count != screening_question_count:
+        raise ValueError(
+            f"Screening dataset must contain {screening_question_count} records"
+        )
+    required_screening_correct = (
+        min_screening_correct
+        if min_screening_correct is not None
+        else screening_question_count
+    )
+    if not 1 <= required_screening_correct <= screening_question_count:
+        raise ValueError("min_screening_correct must be within the screening dataset size.")
 
     baseline_search = validate_results(baseline_search_file, search_count)
     baseline_heldout = validate_results(baseline_heldout_file, heldout_count)
@@ -145,7 +156,9 @@ def run_experiment(
             report["interruption_stage"] = "screening"
             report["interruption_reason"] = interruption
         else:
-            report["screening_passed"] = report["screening_correct"] == MIN_SCREENING_CORRECT
+            report["screening_passed"] = (
+                report["screening_correct"] >= required_screening_correct
+            )
 
         if not interruption and report["screening_passed"]:
             search_output = project_path(log_dir) / f"round{round_number}_{run_id}_search.jsonl"

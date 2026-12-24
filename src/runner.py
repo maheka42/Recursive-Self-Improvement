@@ -248,8 +248,8 @@ def evaluate(
 
         print(
             f"{run_name} | {index}/{len(questions)} | "
-            f"Expected: {expected_number} | "
-            f"Predicted: {predicted_number} | "
+            f"Expected: {expected_value} | "
+            f"Predicted: {predicted_value} | "
             f"Correct: {correct}"
         )
 

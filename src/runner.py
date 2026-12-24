@@ -69,9 +69,9 @@ def extract_multiple_choice_answer(text, valid_options="ABCDEFGHIJ"):
         return None
     text = str(text).strip()
     patterns = [
-        r"####\\s*\\(?([A-J])\\)?",
-        r"\\\\boxed\\s*\\{\\s*([A-J])\\s*\\}",
-        r"(?:final answer|answer is|answer:|correct option is|choose option|option)\\s*[:=\\-]?\\s*\\(?([A-J])\\)?(?:[\\s.,;!]|$)",
+        r"####\s*\(?([A-J])\)?",
+        r"\\boxed\s*\{\s*([A-J])\s*\}",
+        r"(?:final answer|answer is|answer:|correct option is|choose option|option)\s*[:=\-]?\s*\(?([A-J])\)?(?:[\s.,;!]|$)",
     ]
     for pattern in patterns:
         matches = re.findall(pattern, text, re.IGNORECASE)
@@ -80,7 +80,7 @@ def extract_multiple_choice_answer(text, valid_options="ABCDEFGHIJ"):
             return answer if answer in valid_options else None
 
     final_line = text.splitlines()[-1].strip()
-    match = re.fullmatch(r"(?:####\\s*)?\\(?([A-J])\\)?[.)]?", final_line, re.IGNORECASE)
+    match = re.fullmatch(r"(?:####\s*)?\(?([A-J])\)?[.)]?", final_line, re.IGNORECASE)
     if match:
         answer = match.group(1).upper()
         return answer if answer in valid_options else None
@@ -90,7 +90,7 @@ def extract_multiple_choice_answer(text, valid_options="ABCDEFGHIJ"):
 def normalize_multiple_choice_answer(value, valid_options="ABCDEFGHIJ"):
     if value is None:
         return None
-    match = re.fullmatch(r"\\s*\\(?([A-J])\\)?[.)]?\\s*", str(value), re.IGNORECASE)
+    match = re.fullmatch(r"\s*\(?([A-J])\)?[.)]?\s*", str(value), re.IGNORECASE)
     if not match:
         return None
     answer = match.group(1).upper()
@@ -101,11 +101,11 @@ def format_multiple_choice_question(question, options):
     labels = "ABCDEFGHIJ"
     if not isinstance(options, (list, tuple)) or not 1 <= len(options) <= len(labels):
         raise ValueError("Multiple-choice questions must have between 1 and 10 options.")
-    rendered = "\\n".join(
+    rendered = "\n".join(
         f"{labels[index]}. {option}" for index, option in enumerate(options)
     )
     return (
-        f"{question}\\n\\nOptions:\\n{rendered}\\n\\n"
+        f"{question}\n\nOptions:\n{rendered}\n\n"
         "Choose the single best option. End your response with exactly one answer "
         "letter (A-J), preferably in the format: Final answer: C."
     )
@@ -196,7 +196,7 @@ def evaluate(
             if task_type == "multiple_choice":
                 task_harness = (
                     harness.rstrip()
-                    + "\\n\\nFor multiple-choice questions, select one option and make "
+                    + "\n\nFor multiple-choice questions, select one option and make "
                     "the final answer a single letter from A to J."
                 )
             if max_retries is None:

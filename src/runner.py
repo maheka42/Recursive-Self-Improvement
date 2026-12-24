@@ -63,6 +63,54 @@ def extract_answer(text):
     return None
 
 
+def extract_multiple_choice_answer(text, valid_options="ABCDEFGHIJ"):
+    """Extract one MMLU-Pro option label without changing GSM8K parsing."""
+    if not text:
+        return None
+    text = str(text).strip()
+    patterns = [
+        r"####\\s*\\(?([A-J])\\)?",
+        r"\\\\boxed\\s*\\{\\s*([A-J])\\s*\\}",
+        r"(?:final answer|answer is|answer:|correct option is|choose option|option)\\s*[:=\\-]?\\s*\\(?([A-J])\\)?(?:[\\s.,;!]|$)",
+    ]
+    for pattern in patterns:
+        matches = re.findall(pattern, text, re.IGNORECASE)
+        if matches:
+            answer = matches[-1].upper()
+            return answer if answer in valid_options else None
+
+    final_line = text.splitlines()[-1].strip()
+    match = re.fullmatch(r"(?:####\\s*)?\\(?([A-J])\\)?[.)]?", final_line, re.IGNORECASE)
+    if match:
+        answer = match.group(1).upper()
+        return answer if answer in valid_options else None
+    return None
+
+
+def normalize_multiple_choice_answer(value, valid_options="ABCDEFGHIJ"):
+    if value is None:
+        return None
+    match = re.fullmatch(r"\\s*\\(?([A-J])\\)?[.)]?\\s*", str(value), re.IGNORECASE)
+    if not match:
+        return None
+    answer = match.group(1).upper()
+    return answer if answer in valid_options else None
+
+
+def format_multiple_choice_question(question, options):
+    labels = "ABCDEFGHIJ"
+    if not isinstance(options, (list, tuple)) or not 1 <= len(options) <= len(labels):
+        raise ValueError("Multiple-choice questions must have between 1 and 10 options.")
+    rendered = "\\n".join(
+        f"{labels[index]}. {option}" for index, option in enumerate(options)
+    )
+    return (
+        f"{question}\\n\\nOptions:\\n{rendered}\\n\\n"
+        "Choose the single best option. End your response with exactly one answer "
+        "letter (A-J), preferably in the format: Final answer: C."
+    )
+
+
 def normalize_answer(value):
     if value is None:
         return None
@@ -128,18 +176,35 @@ def evaluate(
     results = []
 
     for index, item in enumerate(questions, start=1):
+        task_type = item.get("task_type", "gsm8k")
         question = item["question"]
+        evaluation_question = question
+        if task_type == "multiple_choice":
+            evaluation_question = format_multiple_choice_question(question, item.get("options"))
+            expected = normalize_multiple_choice_answer(item.get("answer"))
+        elif task_type == "gsm8k":
+            expected = normalize_answer(extract_answer(item["answer"]))
+        else:
+            raise ValueError(f"Unsupported task_type: {task_type}")
 
-        expected = extract_answer(item["answer"])
         predicted_text = None
         finish_reason = None
         error = None
 
         try:
+            task_harness = harness
+            if task_type == "multiple_choice":
+                task_harness = (
+                    harness.rstrip()
+                    + "\\n\\nFor multiple-choice questions, select one option and make "
+                    "the final answer a single letter from A to J."
+                )
             if max_retries is None:
-                predicted_text = get_prediction(question, harness)
+                predicted_text = get_prediction(evaluation_question, task_harness)
             else:
-                predicted_text = get_prediction(question, harness, max_retries=max_retries)
+                predicted_text = get_prediction(
+                    evaluation_question, task_harness, max_retries=max_retries
+                )
         except IncompleteModelResponseError as e:
             predicted_text = e.partial_content
             finish_reason = e.finish_reason
@@ -147,22 +212,32 @@ def evaluate(
         except Exception as e:
             error = str(e)
 
-        predicted = extract_answer(predicted_text) if error is None else None
-        expected_number = normalize_answer(expected)
-        predicted_number = normalize_answer(predicted)
+        if error is None and task_type == "multiple_choice":
+            predicted = extract_multiple_choice_answer(predicted_text)
+            expected_value = expected
+            predicted_value = normalize_multiple_choice_answer(predicted)
+        elif error is None:
+            predicted = extract_answer(predicted_text)
+            expected_value = expected
+            predicted_value = normalize_answer(predicted)
+        else:
+            predicted = None
+            expected_value = expected
+            predicted_value = None
 
         correct = (
-            expected_number is not None
-            and predicted_number is not None
-            and expected_number == predicted_number
+            expected_value is not None
+            and predicted_value is not None
+            and expected_value == predicted_value
         )
 
         record = {
             "run_name": run_name,
             "question_id": index,
+            "task_type": task_type,
             "question": question,
-            "expected": expected_number,
-            "predicted": predicted_number,
+            "expected": expected_value,
+            "predicted": predicted_value,
             "predicted_text": predicted_text,
             "finish_reason": finish_reason,
             "correct": correct,

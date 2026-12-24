@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from src.download_mmlu_pro import build_splits, normalize_record, stable_source_id, write_jsonl
+from src import runner
 from src.runner import extract_multiple_choice_answer, normalize_multiple_choice_answer
 from src.validate_mmlu_pro import validate
 
@@ -35,6 +36,36 @@ class MMLUProTests(unittest.TestCase):
                 self.assertEqual(extract_multiple_choice_answer(response), expected)
         self.assertIsNone(extract_multiple_choice_answer("The answer is 42."))
         self.assertIsNone(extract_multiple_choice_answer(""))
+
+    def test_runner_evaluates_multiple_choice_rows_without_network(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dataset = write_jsonl(root / "mmlu.jsonl", [{
+                "task_type": "multiple_choice",
+                "question": "What is 1 + 1?",
+                "options": ["1", "2", "3", "4"],
+                "answer": "B",
+            }])
+            harness = root / "harness.txt"
+            harness.write_text("Base harness", encoding="utf-8")
+            output = root / "results.jsonl"
+            observed = {}
+
+            def mock_prediction(question, task_harness):
+                observed["question"] = question
+                observed["harness"] = task_harness
+                return "The answer is (B)."
+
+            with patch.object(runner, "get_prediction", side_effect=mock_prediction):
+                accuracy = runner.evaluate(dataset, "MMLU_MOCK", harness, output, delay_seconds=0)
+
+            row = json.loads(output.read_text(encoding="utf-8").strip())
+            self.assertEqual(accuracy, 100)
+            self.assertEqual(row["expected"], "B")
+            self.assertEqual(row["predicted"], "B")
+            self.assertTrue(row["correct"])
+            self.assertIn("B. 2", observed["question"])
+            self.assertIn("multiple-choice", observed["harness"])
 
     def test_answer_normalization_is_case_and_punctuation_insensitive(self):
         self.assertEqual(normalize_multiple_choice_answer(" (c). "), "C")

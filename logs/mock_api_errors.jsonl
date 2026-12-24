@@ -1,0 +1,3 @@
+{"run_name": "MOCK", "question_id": 2, "task_type": "gsm8k", "question": "second", "expected": 3.0, "predicted": null, "predicted_text": null, "finish_reason": null, "correct": false, "error": "offline mock"}
+{"run_name": "MOCK", "question_id": 2, "task_type": "gsm8k", "question": "second", "expected": 3.0, "predicted": null, "predicted_text": null, "finish_reason": null, "correct": false, "error": "offline mock"}
+{"run_name": "MOCK", "question_id": 2, "task_type": "gsm8k", "question": "second", "expected": 3.0, "predicted": null, "predicted_text": null, "finish_reason": null, "correct": false, "error": "offline mock"}

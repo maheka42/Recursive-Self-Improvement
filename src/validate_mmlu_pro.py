@@ -55,8 +55,58 @@ def validate(search_file=None, heldout_file=None, expected_count=SPLIT_SIZE):
     }
 
 
+def validate_category(category, root=None, expected_count=100):
+    category = category.strip().lower()
+    root = Path(root) if root else OUTPUT_DIR.parent / f"mmlu_pro_{category}"
+    split_names = ("search", "validation", "final_test")
+    rows_by_split = {
+        name: read_jsonl(root / f"{name}.jsonl")
+        for name in split_names
+    }
+    ids_by_split = {}
+    for name, rows in rows_by_split.items():
+        if len(rows) != expected_count:
+            raise ValueError(f"{category} {name} must contain {expected_count} rows; found {len(rows)}.")
+        ids = [row.get("source_id") for row in rows]
+        if any(not value for value in ids) or len(ids) != len(set(ids)):
+            raise ValueError(f"{category} {name} contains missing or duplicate source IDs.")
+        for index, row in enumerate(rows, start=1):
+            if row.get("task_type") != "multiple_choice":
+                raise ValueError(f"{category} {name} row {index} is unsupported.")
+            if row.get("category") != category:
+                raise ValueError(f"{category} {name} row {index} is wrong category.")
+            options = row.get("options")
+            answer = row.get("answer")
+            if not isinstance(options, list) or not 4 <= len(options) <= 10:
+                raise ValueError(f"{category} {name} row {index} has invalid options.")
+            if not isinstance(answer, str) or len(answer) != 1 or answer not in "ABCDEFGHIJ":
+                raise ValueError(f"{category} {name} row {index} has invalid answer.")
+            if ord(answer) - ord("A") >= len(options):
+                raise ValueError(f"{category} {name} row {index} answer is outside options.")
+        ids_by_split[name] = set(ids)
+
+    overlap = set()
+    overlap |= ids_by_split["search"] & ids_by_split["validation"]
+    overlap |= ids_by_split["search"] & ids_by_split["final_test"]
+    overlap |= ids_by_split["validation"] & ids_by_split["final_test"]
+    if overlap:
+        raise ValueError(f"{category} splits overlap: {len(overlap)} source IDs.")
+
+    return {
+        "category": category,
+        "search_count": len(rows_by_split["search"]),
+        "validation_count": len(rows_by_split["validation"]),
+        "final_test_count": len(rows_by_split["final_test"]),
+        "overlap_count": len(overlap),
+        "valid": True,
+    }
+
+
 def main():
-    print(json.dumps(validate(), indent=2))
+    print(json.dumps({
+        "math": validate_category("math"),
+        "physics": validate_category("physics"),
+    }, indent=2))
 
 
 if __name__ == "__main__":

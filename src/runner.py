@@ -156,6 +156,8 @@ def evaluate(
     delay_seconds=1.0,
     stop_on_api_error=False,
     max_retries=None,
+    invalid_output=None,
+    api_error_output=None,
 ):
     dataset_path = project_path(dataset_file)
     harness_path = project_path(harness_file)
@@ -174,8 +176,23 @@ def evaluate(
         ]
 
     results = []
+    if output_path.exists():
+        with output_path.open("r", encoding="utf-8") as existing:
+            results = [json.loads(line) for line in existing if line.strip()]
+    completed_ids = {
+        row.get("question_id")
+        for row in results
+        if row.get("error") is None
+    }
+
+    invalid_path = project_path(invalid_output) if invalid_output else LOG_DIR / f"{run_name.lower()}_invalid_responses.jsonl"
+    api_error_path = project_path(api_error_output) if api_error_output else LOG_DIR / f"{run_name.lower()}_api_errors.jsonl"
+    invalid_path.parent.mkdir(parents=True, exist_ok=True)
+    api_error_path.parent.mkdir(parents=True, exist_ok=True)
 
     for index, item in enumerate(questions, start=1):
+        if index in completed_ids:
+            continue
         task_type = item.get("task_type", "gsm8k")
         question = item["question"]
         evaluation_question = question
@@ -245,6 +262,14 @@ def evaluate(
         }
 
         results.append(record)
+        with output_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        if error is not None:
+            with api_error_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        elif task_type == "multiple_choice" and predicted_value is None:
+            with invalid_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
         print(
             f"{run_name} | {index}/{len(questions)} | "
@@ -259,9 +284,6 @@ def evaluate(
             time.sleep(delay_seconds)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as f:
-        for record in results:
-            f.write(json.dumps(record) + "\n")
 
     correct_count = sum(r["correct"] for r in results)
     accuracy = correct_count / len(results) * 100 if results else 0

@@ -1,6 +1,6 @@
-# Self-Improving AI Harness
+# MMLU-Pro Self-Improvement Harness
 
-A small evaluation harness for testing prompt changes on fixed search and held-out GSM8K samples. Candidate prompts are screened first, evaluated on both complete datasets, and promoted only when they improve search accuracy without reducing held-out accuracy.
+This project tests prompt edits on MMLU-Pro Math and Physics. In one minute: answers are saved after every question, the optimizer studies search failures only, candidates are accepted on validation only when wrong-to-right minus right-to-wrong is at least 6, and final test never reaches the optimizer or SIM memory.
 
 ## Setup
 
@@ -16,6 +16,13 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 Set `GROQ_API_KEY` in `.env` before running API-backed scripts. `GROQ_MODEL` defaults in the example file. Keep `.env` private; it is ignored by Git.
 
 ## Run
+
+Build and validate the fixed splits:
+
+```powershell
+python -m src.download_mmlu_pro
+python -m src.validate_mmlu_pro
+```
 
 Run the offline suite without API access:
 
@@ -45,13 +52,14 @@ python -m src.runner_q16
 python -m src.runner_q16 --candidate
 ```
 
-Run the experiment loop with the configured Groq API:
+Run the demo and full experiment with the configured Groq API:
 
 ```powershell
-python -m src.experiment_loop
+python -m src.mmlu_pro_experiment demo --delay 1
+python -m src.mmlu_pro_experiment full --delay 6
 ```
 
-Run the offline suite before any API-backed operation. The experiment loop makes API calls when explicitly launched. The active harness is written only after complete search and held-out results satisfy the acceptance policy.
+If the free-tier RPM limit is reached, rerun the same full command after it resets. Saved API-error questions are retried; completed questions are not repeated.
 
 ## Project Layout
 
@@ -63,4 +71,4 @@ Run the offline suite before any API-backed operation. The experiment loop makes
 - `docs/`: architecture, methodology, results, and limitations.
 - `tests/`: offline regression tests using mocked model responses.
 
-See [docs/results.md](docs/results.md) for the recorded accuracy and accepted/rejected outcomes.
+See [RESULTS.md](RESULTS.md) for status and the no-API saved-results command.

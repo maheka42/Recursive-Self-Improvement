@@ -1,0 +1,18 @@
+{
+  "round": 1,
+  "status": "REJECTED",
+  "screening_correct": 7,
+  "screening_total": 7,
+  "screening_passed": true,
+  "search_candidate_correct": 28,
+  "search_candidate_total": 28,
+  "search_candidate_accuracy": 100.0,
+  "heldout_candidate_correct": null,
+  "heldout_candidate_total": null,
+  "heldout_candidate_accuracy": null,
+  "accepted": false,
+  "promoted": false,
+  "search_baseline_correct": 28,
+  "rejection_reason": "Search accuracy did not strictly exceed its baseline",
+  "run_id": "e42650cf984e"
+}

@@ -1030,6 +1030,7 @@ class OfflineHarnessTests(unittest.TestCase):
                 patch.object(mmlu_pro_experiment, "LOG_DIR", log_dir),
                 patch.object(mmlu_pro_experiment, "HARNESS_DIR", harness_dir),
                 patch.object(mmlu_pro_experiment, "experiment_dataset_paths", side_effect=lambda category, snapshot: split_paths[category]),
+                patch.object(mmlu_pro_experiment, "validate_experiment_datasets", return_value={"math": {"valid": True}, "physics": {"valid": True}}),
                 patch.object(mmlu_pro_experiment, "evaluate_splits", side_effect=mock_baseline),
                 patch.object(mmlu_pro_experiment, "run_variant", side_effect=mock_variant),
                 patch.object(mmlu_pro_experiment, "evaluate_final_test_pair", side_effect=mock_final),
@@ -1089,6 +1090,55 @@ class OfflineHarnessTests(unittest.TestCase):
                 mmlu_pro_experiment.run_variant("math", starting, "no_sim", 1, root / "no_sim", 0)
 
             self.assertTrue(starting.read_text(encoding="utf-8") == "identical base harness")
+
+    def test_validation_coverage_rejects_duplicate_and_incomplete_rows(self):
+        expected_ids = {1, 2}
+        records = [
+            {"question_id": 1, "predicted": "A", "expected": "A", "correct": True, "error": None},
+            {"question_id": 1, "predicted": "B", "expected": "A", "correct": False, "error": None},
+            {"question_id": 2, "predicted": None, "expected": "B", "correct": False, "error": None, "error_type": "invalid_response"},
+        ]
+        coverage = mmlu_pro_experiment.summarize_validation_coverage(records, expected_ids)
+        self.assertEqual(coverage["duplicate_question_ids"], 1)
+        self.assertEqual(coverage["invalid_predictions"], 1)
+        self.assertEqual(coverage["missing_predictions"], 0)
+
+    def test_sim_memory_is_experiment_and_variant_scoped_and_deduplicated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            record = {
+                "problem": ["sample question"],
+                "edit": "recheck options",
+                "reason": "test record",
+                "predicted_fixes": ["sample fix"],
+                "fixed": 0,
+                "broke": 1,
+                "accepted": False,
+                "dataset": "math",
+                "variant": "sim",
+                "model": "mock-model",
+                "round": 1,
+                "experiment_id": "experiment-a",
+                "run_id": "run-a",
+            }
+            with patch.object(mmlu_pro_experiment, "LOG_DIR", Path(temp_dir)):
+                mmlu_pro_experiment.append_sim_memory(record, "experiment-a")
+                mmlu_pro_experiment.append_sim_memory(record, "experiment-a")
+                self.assertEqual(
+                    len(mmlu_pro_experiment.load_sim_memory("math", "sim", "experiment-a")),
+                    1,
+                )
+                self.assertEqual(
+                    mmlu_pro_experiment.load_sim_memory("physics", "sim", "experiment-a"),
+                    [],
+                )
+                self.assertEqual(
+                    mmlu_pro_experiment.load_sim_memory("math", "no_sim", "experiment-a"),
+                    [],
+                )
+                self.assertEqual(
+                    mmlu_pro_experiment.load_sim_memory("math", "sim", "experiment-b"),
+                    [],
+                )
 
     def test_q16_baseline_and_candidate_paths_are_evaluated_separately(self):
         with tempfile.TemporaryDirectory() as temp_dir:

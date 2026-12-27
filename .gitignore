@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 __pycache__/
@@ -8,3 +10,11 @@ __pycache__/
 .ruff_cache/
 coverage.xml
 htmlcov/
+
+# Generated live experiment artifacts; publish only reviewed, sanitized reports.
+logs/mmlu_pro_full_runs/
+logs/mmlu_pro_demo_runs/
+logs/sim_memory/
+
+# Downloaded dataset snapshots are reproducible from the recorded source revision.
+data/snapshots/

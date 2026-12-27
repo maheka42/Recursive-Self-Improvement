@@ -8,6 +8,7 @@ Use Python 3.10 or newer. Create an environment and install the pinned project r
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 Offline tests need no Cloudflare credentials. Run them before proposing a change:

@@ -52,6 +52,9 @@ def validate(search_file=None, heldout_file=None, expected_count=SPLIT_SIZE):
         "search_count": len(search),
         "heldout_count": len(heldout),
         "overlap_count": len(overlap),
+        "source_revision": manifest.get("source_revision"),
+        "revision_pinned": bool(manifest.get("revision_pinned", False)),
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "valid": True,
     }
 

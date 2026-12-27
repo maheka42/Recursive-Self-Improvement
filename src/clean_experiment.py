@@ -15,20 +15,23 @@ from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR
 from src.runner import evaluate
 
 
-def run_clean_replay():
-    counts = build_clean_datasets()
-    output_dir = LOG_DIR / "clean_experiments"
+def run_clean_replay(data_dir=DATA_DIR, log_dir=LOG_DIR, harness_dir=HARNESS_DIR):
+    data_dir = Path(data_dir)
+    log_dir = Path(log_dir)
+    harness_dir = Path(harness_dir)
+    counts = build_clean_datasets(data_dir=data_dir)
+    output_dir = log_dir / "clean_experiments"
     output_dir.mkdir(parents=True, exist_ok=True)
     search_baseline = output_dir / "search_active_baseline_replay.jsonl"
     heldout_baseline = output_dir / "heldout_active_baseline_replay.jsonl"
     search_records = replay_clean_baseline(
-        DATA_DIR / "search_clean.jsonl",
-        LOG_DIR / "search_baseline.jsonl",
+        data_dir / "search_clean.jsonl",
+        log_dir / "search_baseline.jsonl",
         search_baseline,
     )
     heldout_records = replay_clean_baseline(
-        DATA_DIR / "heldout_clean.jsonl",
-        LOG_DIR / "heldout_baseline.jsonl",
+        data_dir / "heldout_clean.jsonl",
+        log_dir / "heldout_baseline.jsonl",
         heldout_baseline,
     )
     by_question = {
@@ -55,13 +58,13 @@ def run_clean_replay():
     rounds = run_experiment(
         rounds=1,
         evaluate_fn=replay_evaluate,
-        screening_file=DATA_DIR / "search_clean_screening.jsonl",
-        search_file=DATA_DIR / "search_clean.jsonl",
-        heldout_file=DATA_DIR / "heldout_clean.jsonl",
+        screening_file=data_dir / "search_clean_screening.jsonl",
+        search_file=data_dir / "search_clean.jsonl",
+        heldout_file=data_dir / "heldout_clean.jsonl",
         baseline_search_file=search_baseline,
         baseline_heldout_file=heldout_baseline,
-        active_harness_file=HARNESS_DIR / "harness.txt",
-        candidate_harness_file=HARNESS_DIR / "harness_candidate.txt",
+        active_harness_file=harness_dir / "harness.txt",
+        candidate_harness_file=harness_dir / "harness_candidate.txt",
         log_dir=output_dir,
     )
     run_id = rounds[0]["run_id"]

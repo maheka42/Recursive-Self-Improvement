@@ -10,7 +10,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.evaluate_candidate import promote_candidate, validate_results
+from src.evaluate_candidate import promote_candidate, transition_counts, validate_results
+from src.experiment_config import get_acceptance_threshold
 from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR, project_path
 from src.runner import evaluate
 
@@ -95,6 +96,8 @@ def run_experiment(
     log_dir=LOG_DIR,
     failure_analysis_fn=None,
     diagnosis_fn=None,
+    screening_question_count=SCREENING_QUESTION_COUNT,
+    min_screening_correct=None,
 ):
     candidate_factory = candidate_factory or revise_candidate
     failure_analysis_fn = failure_analysis_fn or analyze_round_failures
@@ -102,8 +105,17 @@ def run_experiment(
     screening_count = len(read_jsonl(screening_file))
     search_count = len(read_jsonl(search_file))
     heldout_count = len(read_jsonl(heldout_file))
-    if screening_count != SCREENING_QUESTION_COUNT:
-        raise ValueError(f"Screening dataset must contain {SCREENING_QUESTION_COUNT} records")
+    if screening_count != screening_question_count:
+        raise ValueError(
+            f"Screening dataset must contain {screening_question_count} records"
+        )
+    required_screening_correct = (
+        min_screening_correct
+        if min_screening_correct is not None
+        else screening_question_count
+    )
+    if not 1 <= required_screening_correct <= screening_question_count:
+        raise ValueError("min_screening_correct must be within the screening dataset size.")
 
     baseline_search = validate_results(baseline_search_file, search_count)
     baseline_heldout = validate_results(baseline_heldout_file, heldout_count)
@@ -145,7 +157,9 @@ def run_experiment(
             report["interruption_stage"] = "screening"
             report["interruption_reason"] = interruption
         else:
-            report["screening_passed"] = report["screening_correct"] == MIN_SCREENING_CORRECT
+            report["screening_passed"] = (
+                report["screening_correct"] >= required_screening_correct
+            )
 
         if not interruption and report["screening_passed"]:
             search_output = project_path(log_dir) / f"round{round_number}_{run_id}_search.jsonl"
@@ -191,7 +205,13 @@ def run_experiment(
                         report["heldout_candidate_total"] = heldout_count
                         report["heldout_candidate_accuracy"] = heldout_correct / heldout_count * 100
                         report["heldout_baseline_correct"] = baseline_heldout_correct
-                        report["accepted"] = heldout_correct >= baseline_heldout_correct
+                        fixed, broke = transition_counts(baseline_heldout, heldout_records)
+                        threshold = get_acceptance_threshold()
+                        report["fixed"] = fixed
+                        report["broke"] = broke
+                        report["acceptance_diff"] = fixed - broke
+                        report["acceptance_threshold"] = threshold
+                        report["accepted"] = fixed - broke >= threshold
                         report["status"] = "ACCEPTED" if report["accepted"] else "REJECTED"
                         if report["accepted"]:
                             scores = {

@@ -5,7 +5,7 @@ import sys
 
 from pathlib import Path
 from dotenv import load_dotenv
-from groq import Groq
+from src import model_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -17,11 +17,8 @@ load_dotenv(ROOT_DIR / ".env")
 
 
 def get_client_and_model():
-    api_key = os.getenv("GROQ_API_KEY")
-    model = os.getenv("GROQ_MODEL")
-    if not api_key or not model:
-        raise RuntimeError("GROQ_API_KEY and GROQ_MODEL must be configured.")
-    return Groq(api_key=api_key), model
+    config = model_config.get_model_config()
+    return model_config.get_client(), config["model"]
 
 
 # ----------------------------------

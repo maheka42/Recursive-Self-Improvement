@@ -11,7 +11,9 @@ The MMLU-Pro pipeline is a separate multiple-choice evaluation track. It does no
 - Per category: 100 search, 100 validation, and 100 final-test questions
 - Screening: first 7 rows of the selected search split
 
-The downloader samples unique questions independently for each category and split. Stable source IDs are derived from category and normalized question text. Each category manifest records the ordered IDs, seed, counts, and SHA-256 hash for each split. The validator checks record shape, category, option bounds, answer bounds, uniqueness, cross-split non-overlap, manifest IDs, and file hashes.
+The downloader samples unique questions independently for each category and split. Stable source IDs are derived from category and normalized question text. Each new category manifest records the ordered IDs, seed, counts, SHA-256 hash for each split, and the immutable Hugging Face commit SHA used for the download. The downloader resolves a requested branch/tag (or the current default) to a commit SHA before loading the dataset. Use `--revision <commit-or-tag>` to request a specific source revision.
+
+The validator checks record shape, category, option bounds, answer bounds, uniqueness, cross-split non-overlap, manifest IDs, and file hashes. The checked-in legacy snapshots have verified local file hashes in `dataset_manifest.v2.json`, but their original upstream revision is unknown; they are not claimed to be fully reproducible from the source repository.
 
 ## Files
 

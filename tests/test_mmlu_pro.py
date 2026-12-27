@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
+from types import SimpleNamespace
 
 from src.download_mmlu_pro import build_category_splits, build_splits, normalize_record, stable_source_id, write_jsonl
 from src import download_dataset
@@ -155,6 +156,53 @@ class MMLUProTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "hash"):
                 validate_category("math", root=root, expected_count=5)
+
+    def test_physics_split_builder_and_validator_cover_all_three_splits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = [
+                {
+                    "question": f"What happens to a physics system {index}?",
+                    "options": [f"Option {index}", f"Choice {index}", f"Answer {index}", f"Result {index}"],
+                    "answer": "B",
+                    "category": "physics",
+                }
+                for index in range(15)
+            ]
+            splits = build_category_splits(rows, "physics", seed=13, split_size=5)
+            hashes = {}
+            manifest = {"category": "physics", "seed": 13}
+            id_fields = {
+                "search": "search_ids",
+                "validation": "validation_ids",
+                "final_test": "final_test_ids",
+            }
+            for name, records in zip(("search", "validation", "final_test"), splits):
+                path = write_jsonl(root / f"{name}.jsonl", records)
+                hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                manifest[id_fields[name]] = [row["source_id"] for row in records]
+            manifest["sha256"] = hashes
+            (root / "dataset_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            result = validate_category("physics", root=root, expected_count=5)
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["category"], "physics")
+            self.assertEqual(result["search_count"], 5)
+            self.assertEqual(result["validation_count"], 5)
+            self.assertEqual(result["final_test_count"], 5)
+            self.assertEqual(result["overlap_count"], 0)
+
+    def test_dataset_revision_resolves_to_immutable_commit(self):
+        from src.download_mmlu_pro import resolve_dataset_revision
+
+        class FakeHfApi:
+            def dataset_info(self, dataset_name, revision=None):
+                self.asserted = (dataset_name, revision)
+                return SimpleNamespace(sha="a" * 40)
+
+        api = FakeHfApi()
+        self.assertEqual(resolve_dataset_revision("main", api=api), "a" * 40)
+        self.assertEqual(api.asserted, ("TIGER-Lab/MMLU-Pro", "main"))
 
     def test_existing_manifest_migrates_to_v2_without_modifying_datasets(self):
         from src.migrate_mmlu_manifest import migrate_manifest

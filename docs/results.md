@@ -1,6 +1,6 @@
 # Results
 
-Original-benchmark figures below come from preserved records. Clean baseline figures are replayed from those cached records; no new Groq evaluation was run.
+Original-benchmark figures below come from preserved records. Clean baseline figures are replayed from those cached records; no new Cloudflare evaluation was run.
 
 ## Recorded Baselines and Candidate
 
@@ -11,7 +11,7 @@ Original-benchmark figures below come from preserved records. Clean baseline fig
 
 The recorded search candidate figure uses `logs/search_candidate_final.jsonl`, which has 30 rows and 28 correct. The held-out candidate figure uses `logs/heldout_candidate_fixed.jsonl`, which has 30 rows and 29 correct. These logs correspond to the earlier candidate prompt preserved in `logs/round3_harness_candidate.txt`, not the newly regenerated candidate currently in `harness/harness_candidate.txt`. The earlier `search_candidate_fixed.jsonl` is incomplete (one missing prediction), and the earlier raw candidate logs contain zero-correct placeholder/error-shaped records; they are retained as research history and are not used as final accuracy evidence.
 
-The saved `logs/final_experiment_report.json` records zero accepted rounds and no accuracy change. Historical reports are preserved as recorded. The current loop requires 7/7 screening, then at least 29/30 search, then at least 29/30 held-out. These updated gates have not been run against Groq during this change.
+The saved `logs/final_experiment_report.json` records zero accepted rounds and no accuracy change. Historical reports are preserved as recorded. The current loop uses isolated screening/search/validation/final-test stages. These updated gates have not been run against Cloudflare during this change.
 
 ## Q16
 

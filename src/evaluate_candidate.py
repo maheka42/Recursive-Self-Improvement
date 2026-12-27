@@ -8,6 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.experiment_config import get_acceptance_threshold
 from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR, project_path
 from src.runner import evaluate
 
@@ -34,8 +35,11 @@ def validate_results(filename, expected_count):
         )
 
     question_ids = set()
+    expected_ids = set(range(1, expected_count + 1))
     for record in records:
         question_id = record.get("question_id")
+        if question_id not in expected_ids:
+            raise ValueError(f"Unexpected question ID: {question_id}")
         if question_id in question_ids:
             raise ValueError(f"Duplicate question ID: {question_id}")
         question_ids.add(question_id)
@@ -49,6 +53,11 @@ def validate_results(filename, expected_count):
             raise ValueError(
                 f"Missing answer in question {record['question_id']}"
             )
+        if not isinstance(record.get("correct"), bool):
+            raise ValueError(f"Missing correctness value in question {record['question_id']}")
+
+    if question_ids != expected_ids:
+        raise ValueError("Evaluation is missing one or more expected question IDs.")
 
     return records
 
@@ -60,12 +69,25 @@ def calculate_accuracy(records):
     return correct / len(records) * 100
 
 
-def accepts_candidate(search_baseline, search_candidate, heldout_baseline,
-                      heldout_candidate):
-    return (
-        search_candidate > search_baseline
-        and heldout_candidate >= heldout_baseline
+def transition_counts(baseline_records, candidate_records):
+    baseline = {row["question_id"]: row for row in baseline_records}
+    candidate = {row["question_id"]: row for row in candidate_records}
+    if not baseline or baseline.keys() != candidate.keys():
+        raise ValueError("Baseline and candidate must have identical question coverage.")
+    fixed = sum(
+        not baseline[question_id]["correct"] and candidate[question_id]["correct"]
+        for question_id in baseline
     )
+    broke = sum(
+        baseline[question_id]["correct"] and not candidate[question_id]["correct"]
+        for question_id in baseline
+    )
+    return fixed, broke
+
+
+def accepts_candidate(fixed, broke, threshold=None):
+    threshold = get_acceptance_threshold() if threshold is None else threshold
+    return fixed - broke >= threshold
 
 
 def compare_results(
@@ -87,12 +109,15 @@ def compare_results(
         "heldout_baseline": calculate_accuracy(heldout_baseline),
         "heldout_candidate": calculate_accuracy(heldout_candidate),
     }
-    scores["accepted"] = accepts_candidate(
-        scores["search_baseline"],
-        scores["search_candidate"],
-        scores["heldout_baseline"],
-        scores["heldout_candidate"],
-    )
+    fixed, broke = transition_counts(heldout_baseline, heldout_candidate)
+    threshold = get_acceptance_threshold()
+    scores.update({
+        "fixed": fixed,
+        "broke": broke,
+        "acceptance_diff": fixed - broke,
+        "acceptance_threshold": threshold,
+        "accepted": accepts_candidate(fixed, broke, threshold),
+    })
     return scores
 
 

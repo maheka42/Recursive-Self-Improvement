@@ -2,7 +2,7 @@
 import os
 import sys
 from pathlib import Path
-from groq import Groq
+from src import model_config
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -15,17 +15,14 @@ load_dotenv(ROOT_DIR / ".env")
 
 
 def generate_candidate():
-    api_key = os.getenv("GROQ_API_KEY")
-    model = os.getenv("GROQ_MODEL")
-    if not api_key or not model:
-        raise RuntimeError("GROQ_API_KEY and GROQ_MODEL must be configured.")
+    model = model_config.get_model_config()["model"]
 
     harness_path = HARNESS_DIR / "harness.txt"
     candidate_path = HARNESS_DIR / "harness_candidate.txt"
     diagnoses_path = LOG_DIR / "diagnosis.jsonl"
     harness = harness_path.read_text(encoding="utf-8")
     diagnoses = diagnoses_path.read_text(encoding="utf-8")
-    client = Groq(api_key=api_key)
+    client = model_config.get_client()
     response = client.chat.completions.create(
         model=model,
         temperature=0,

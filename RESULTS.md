@@ -1,40 +1,16 @@
 # Results
 
-## Status
+## Verification
 
-- Offline tests: 24 passed.
-- Dataset validation: Math and Physics each have 100 search, 100 validation, and 100 final-test rows with no overlap.
-- Demo: partial, stopped by Groq free-tier RPM limit (429). No paid API calls were made.
-- Full experiment: not run because the free-tier rate limit was reached.
+Offline software tests were run from the project environment with all model calls mocked:
 
-## Demo measured values
+- `python -m pytest tests/test_offline.py -q`: 39 passed, 8 subtests passed.
+- `python -m pytest -q`: 49 passed, 14 subtests passed.
 
-The saved demo report is [logs/mmlu_pro_demo_report.json](logs/mmlu_pro_demo_report.json).
+These are software regression results, not benchmark results.
 
-- Math baseline search: 90.00% (9 correct out of 10 valid answers).
-- Math validation: 0.00% complete because of 429 responses.
-- Math final test: 0.00% complete because of 429 responses.
-- Physics baseline search: 0.00% complete for the saved valid answers because of 429 responses.
-- Physics validation: 0.00% complete because of 429 responses.
-- Physics final test: 0.00% complete because of 429 responses.
-- Candidate acceptance: no acceptance was measured; fixed=0, broke=0, difference=0.
+## Benchmark status
 
-These values are only partial demo evidence. They are not a full experiment result and do not establish improvement.
+No benchmark or live model run was performed for this implementation work. No benchmark improvement is claimed. Historical partial experiment records remain in `logs/` as research artifacts and are not evidence of a completed, comparable benchmark.
 
-## Resume after rate limit
-
-Run this command after the RPM limit resets:
-
-```powershell
-Set-Location D:\harness-rsi-sim; python -m src.mmlu_pro_experiment full --delay 6
-```
-
-Saved questions with 429 API errors are retried. Completed and invalid-answer questions are kept.
-
-## View saved results without API calls
-
-```powershell
-Get-Content D:\harness-rsi-sim\logs\mmlu_pro_demo_report.json
-```
-
-For one-minute context: the harness answers 100 fixed questions per split, searches for failures, proposes one small prompt edit, tests it on validation, and accepts it only at a positive net gain of at least 6. Final test is not used by the optimizer.
+The existing MMLU-Pro manifests predate required SHA-256 metadata. Validate them only after creating a separate v2 manifest with `python -m src.migrate_mmlu_manifest <snapshot-directory>`; the migration leaves dataset files unchanged. See `README.md` for validation and experiment commands.

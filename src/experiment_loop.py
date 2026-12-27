@@ -10,7 +10,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.evaluate_candidate import promote_candidate, validate_results
+from src.evaluate_candidate import promote_candidate, transition_counts, validate_results
+from src.experiment_config import get_acceptance_threshold
 from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR, project_path
 from src.runner import evaluate
 
@@ -204,7 +205,13 @@ def run_experiment(
                         report["heldout_candidate_total"] = heldout_count
                         report["heldout_candidate_accuracy"] = heldout_correct / heldout_count * 100
                         report["heldout_baseline_correct"] = baseline_heldout_correct
-                        report["accepted"] = heldout_correct >= baseline_heldout_correct
+                        fixed, broke = transition_counts(baseline_heldout, heldout_records)
+                        threshold = get_acceptance_threshold()
+                        report["fixed"] = fixed
+                        report["broke"] = broke
+                        report["acceptance_diff"] = fixed - broke
+                        report["acceptance_threshold"] = threshold
+                        report["accepted"] = fixed - broke >= threshold
                         report["status"] = "ACCEPTED" if report["accepted"] else "REJECTED"
                         if report["accepted"]:
                             scores = {

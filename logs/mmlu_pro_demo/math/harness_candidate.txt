@@ -11,4 +11,4 @@ in this format:
 
 #### numerical_answer
 
-If no external source is found, solve the problem yourself using basic arithmetic and still output the final numerical answer in the required format.
+If no external source is found, solve the problem directly using basic arithmetic or reasoning and still output the final numerical answer in the required “#### numerical_answer” format.

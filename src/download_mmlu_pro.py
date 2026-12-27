@@ -5,6 +5,7 @@ Requires the optional Hugging Face datasets package:
     python -m pip install datasets
 """
 import hashlib
+import argparse
 import json
 import random
 import sys
@@ -15,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.paths import DATA_DIR
+from src.dataset_snapshots import reserve_snapshot_dir
 
 DATASET_NAME = "TIGER-Lab/MMLU-Pro"
 SOURCE_SPLIT = "test"
@@ -62,10 +64,14 @@ def normalize_record(row, category=CATEGORY):
 def write_jsonl(path, rows):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
+    with path.open("x", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     return path
+
+
+def sha256_file(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def build_splits(rows, seed=SEED, split_size=SPLIT_SIZE):
@@ -142,6 +148,12 @@ def normalize_record_for_category(row, category):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Create immutable MMLU-Pro splits.")
+    parser.add_argument("--output-dir", help="New, non-existing directory for this snapshot.")
+    args = parser.parse_args()
+    snapshot_root = reserve_snapshot_dir(
+        DATA_DIR / "snapshots", "mmlu_pro", args.output_dir
+    )
     try:
         from datasets import load_dataset
     except ImportError as error:
@@ -152,15 +164,16 @@ def main():
     dataset = load_dataset(DATASET_NAME, split=SOURCE_SPLIT)
 
     math_search, heldout_math = build_splits(dataset)
-    write_jsonl(OUTPUT_DIR / "search.jsonl", math_search)
-    write_jsonl(OUTPUT_DIR / "heldout.jsonl", heldout_math)
-    write_jsonl(OUTPUT_DIR / "screening.jsonl", math_search[:7])
+    legacy_math_dir = snapshot_root / "legacy_mmlu_pro_math"
+    write_jsonl(legacy_math_dir / "search.jsonl", math_search)
+    write_jsonl(legacy_math_dir / "heldout.jsonl", heldout_math)
+    write_jsonl(legacy_math_dir / "screening.jsonl", math_search[:7])
 
     for category in CATEGORIES:
         search, validation, final_test = build_category_splits(
             dataset, category, seed=SEED, split_size=SPLIT_SIZE
         )
-        output_dir = DATA_DIR / f"mmlu_pro_{category}"
+        output_dir = snapshot_root / f"mmlu_pro_{category}"
         write_jsonl(output_dir / "search.jsonl", search)
         write_jsonl(output_dir / "validation.jsonl", validation)
         write_jsonl(output_dir / "final_test.jsonl", final_test)
@@ -175,6 +188,10 @@ def main():
             "final_test_count": len(final_test),
             "screening_count": 7,
             "selection": f"deterministic random sample from unique {category.title()}-category rows",
+            "sha256": {
+                split: sha256_file(output_dir / f"{split}.jsonl")
+                for split in ("search", "validation", "final_test")
+            },
             "search_ids": [row["source_id"] for row in search],
             "validation_ids": [row["source_id"] for row in validation],
             "final_test_ids": [row["source_id"] for row in final_test],

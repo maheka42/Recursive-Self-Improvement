@@ -1,19 +1,18 @@
 {
   "mode": "demo",
-  "status": "partial_rate_limited",
   "questions_per_split": 10,
   "rounds": 1,
   "datasets": {
     "math": {
       "baseline": {
         "search": 90.0,
-        "validation": 0.0,
+        "validation": 72.72727272727273,
         "final_test": 0.0
       },
       "candidate_search_accuracy": 0.0,
       "fixed": 0,
-      "broke": 0,
-      "acceptance_diff": 0,
+      "broke": 1,
+      "acceptance_diff": -1,
       "accepted": false
     },
     "physics": {
@@ -22,13 +21,11 @@
         "validation": 0.0,
         "final_test": 0.0
       },
-      "candidate_search_accuracy": 50.0,
+      "candidate_search_accuracy": 33.33333333333333,
       "fixed": 0,
       "broke": 0,
       "acceptance_diff": 0,
       "accepted": false
     }
-  },
-  "full": "not run",
-  "reason": "Groq free-tier RPM limit (429); no paid calls made"
+  }
 }

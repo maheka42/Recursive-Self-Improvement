@@ -11,4 +11,4 @@ in this format:
 
 #### numerical_answer
 
-If the question requests a multiple‑choice answer, place the correct option letter (e.g., A, B, C, D) on the final line instead of a numeric value.
+If the question asks for a multiple‑choice answer, output the correct option letter (e.g., A, B, C, D) on the final line instead of a numeric value.

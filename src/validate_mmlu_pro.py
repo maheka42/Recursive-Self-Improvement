@@ -1,5 +1,6 @@
 """Validate the isolated MMLU-Pro Math splits."""
 import json
+import hashlib
 import sys
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def validate(search_file=None, heldout_file=None, expected_count=SPLIT_SIZE):
     }
 
 
-def validate_category(category, root=None, expected_count=100):
+def validate_category(category, root=None, expected_count=100, manifest_path=None):
     category = category.strip().lower()
     root = Path(root) if root else OUTPUT_DIR.parent / f"mmlu_pro_{category}"
     split_names = ("search", "validation", "final_test")
@@ -92,6 +93,30 @@ def validate_category(category, root=None, expected_count=100):
     if overlap:
         raise ValueError(f"{category} splits overlap: {len(overlap)} source IDs.")
 
+    manifest_path = Path(manifest_path) if manifest_path else root / "dataset_manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError(f"{category} dataset manifest is missing: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    hashes = manifest.get("sha256")
+    if not isinstance(hashes, dict) or set(hashes) != set(split_names):
+        raise ValueError(
+            f"{category} manifest must include SHA-256 hashes for search, validation, and final_test. "
+            "For an existing snapshot, run src.migrate_mmlu_manifest and pass its v2 manifest."
+        )
+    id_fields = {
+        "search": "search_ids",
+        "validation": "validation_ids",
+        "final_test": "final_test_ids",
+    }
+    for name in split_names:
+        actual_hash = hashlib.sha256((root / f"{name}.jsonl").read_bytes()).hexdigest()
+        if hashes[name] != actual_hash:
+            raise ValueError(f"{category} {name} dataset hash does not match its manifest.")
+        expected_ids = manifest.get(id_fields[name])
+        actual_ids = [row["source_id"] for row in rows_by_split[name]]
+        if expected_ids != actual_ids:
+            raise ValueError(f"{category} {name} question IDs do not match its manifest.")
+
     return {
         "category": category,
         "search_count": len(rows_by_split["search"]),
@@ -103,9 +128,17 @@ def validate_category(category, root=None, expected_count=100):
 
 
 def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--math-dir", type=Path)
+    parser.add_argument("--physics-dir", type=Path)
+    parser.add_argument("--math-manifest")
+    parser.add_argument("--physics-manifest")
+    args = parser.parse_args()
     print(json.dumps({
-        "math": validate_category("math"),
-        "physics": validate_category("physics"),
+        "math": validate_category("math", root=args.math_dir, manifest_path=args.math_manifest),
+        "physics": validate_category("physics", root=args.physics_dir, manifest_path=args.physics_manifest),
     }, indent=2))
 
 

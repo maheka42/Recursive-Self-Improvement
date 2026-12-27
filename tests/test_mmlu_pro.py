@@ -1,13 +1,16 @@
 import json
+import hashlib
 import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from src.download_mmlu_pro import build_splits, normalize_record, stable_source_id, write_jsonl
+from src.download_mmlu_pro import build_category_splits, build_splits, normalize_record, stable_source_id, write_jsonl
+from src import download_dataset
+from src.dataset_snapshots import reserve_snapshot_dir
 from src import runner
 from src.runner import extract_multiple_choice_answer, normalize_multiple_choice_answer
-from src.validate_mmlu_pro import validate
+from src.validate_mmlu_pro import validate, validate_category
 
 
 def sample_rows(count=220):
@@ -23,6 +26,22 @@ def sample_rows(count=220):
 
 
 class MMLUProTests(unittest.TestCase):
+    def test_dataset_refresh_writers_preserve_existing_snapshots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "search.jsonl"
+            output.write_text("historical snapshot\n", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                download_dataset.save("search.jsonl", [{"question": "new"}], root)
+            self.assertEqual(output.read_text(encoding="utf-8"), "historical snapshot\n")
+            with self.assertRaises(FileExistsError):
+                write_jsonl(output, [{"question": "new"}])
+            with self.assertRaises(FileExistsError):
+                reserve_snapshot_dir(root, "dataset", root)
+            reserved = reserve_snapshot_dir(root / "new_parent", "mmlu")
+            self.assertTrue(reserved.is_dir())
+            self.assertEqual(output.read_text(encoding="utf-8"), "historical snapshot\n")
+
     def test_multiple_choice_parser_handles_common_answer_formats(self):
         cases = {
             "The answer is (C).": "C",
@@ -58,7 +77,15 @@ class MMLUProTests(unittest.TestCase):
                 return "The answer is (B)."
 
             with patch.object(runner, "get_prediction", side_effect=mock_prediction):
-                accuracy = runner.evaluate(dataset, "MMLU_MOCK", harness, output, delay_seconds=0)
+                accuracy = runner.evaluate(
+                    dataset,
+                    "MMLU_MOCK",
+                    harness,
+                    output,
+                    delay_seconds=0,
+                    invalid_output=root / "invalid.jsonl",
+                    api_error_output=root / "api_errors.jsonl",
+                )
 
             row = json.loads(output.read_text(encoding="utf-8").strip())
             self.assertEqual(accuracy, 100)
@@ -106,6 +133,50 @@ class MMLUProTests(unittest.TestCase):
             overlapping_file = write_jsonl(root / "heldout_overlap.jsonl", search)
             with self.assertRaises(ValueError):
                 validate(search_file, overlapping_file, expected_count=5)
+
+    def test_category_validator_checks_manifest_dataset_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            splits = build_category_splits(sample_rows(15), "math", seed=3, split_size=5)
+            hashes = {}
+            manifest = {"sha256": hashes}
+            for name, rows in zip(("search", "validation", "final_test"), splits):
+                path = write_jsonl(root / f"{name}.jsonl", rows)
+                hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                manifest[{"search": "search_ids", "validation": "validation_ids", "final_test": "final_test_ids"}[name]] = [row["source_id"] for row in rows]
+            (root / "dataset_manifest.json").write_text(
+                json.dumps(manifest), encoding="utf-8"
+            )
+            self.assertTrue(validate_category("math", root=root, expected_count=5)["valid"])
+            search_file = root / "search.jsonl"
+            search_file.write_text(
+                search_file.read_text(encoding="utf-8").replace("What is", "Where is", 1),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "hash"):
+                validate_category("math", root=root, expected_count=5)
+
+    def test_existing_manifest_migrates_to_v2_without_modifying_datasets(self):
+        from src.migrate_mmlu_manifest import migrate_manifest
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            splits = build_category_splits(sample_rows(15), "math", seed=7, split_size=5)
+            original_bytes = {}
+            for name, rows in zip(("search", "validation", "final_test"), splits):
+                path = write_jsonl(root / f"{name}.jsonl", rows)
+                original_bytes[name] = path.read_bytes()
+            old_manifest = root / "dataset_manifest.json"
+            old_manifest.write_text(json.dumps({"category": "math", "seed": 7}), encoding="utf-8")
+            migrated = migrate_manifest(root)
+            self.assertEqual(migrated.name, "dataset_manifest.v2.json")
+            self.assertTrue(validate_category("math", root=root, expected_count=5, manifest_path=migrated)["valid"])
+            self.assertEqual(
+                original_bytes,
+                {name: (root / f"{name}.jsonl").read_bytes() for name in original_bytes},
+            )
+            with self.assertRaises(FileExistsError):
+                migrate_manifest(root)
 
 
 if __name__ == "__main__":

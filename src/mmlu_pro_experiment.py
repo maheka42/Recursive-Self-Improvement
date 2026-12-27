@@ -836,7 +836,7 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
     experiment_dir = LOG_DIR / "mmlu_pro_full_runs" / experiment_id
     state_path = experiment_dir / "experiment_state.json"
     resume = experiment_dir.exists()
-    validate_experiment_datasets(snapshot_root)
+    dataset_validation = validate_experiment_datasets(snapshot_root)
     if resume:
         state = read_json(state_path)
         report = state["report"]
@@ -844,9 +844,12 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
         if configuration.get("dataset_root") != snapshot_root:
             raise RuntimeError("The dataset root differs from the original experiment.")
         for category in CATEGORIES:
+            recorded_dataset = configuration["datasets"][category]
+            if recorded_dataset.get("manifest_sha256") != dataset_validation[category]["manifest_sha256"]:
+                raise RuntimeError(f"{category} dataset manifest changed since this experiment began.")
             for split in SPLITS:
                 dataset_file = experiment_dataset_paths(category, snapshot_root)[split]
-                if sha256_file(dataset_file) != configuration["datasets"][category][split]["sha256"]:
+                if sha256_file(dataset_file) != recorded_dataset[split]["sha256"]:
                     raise RuntimeError(f"{category} {split} dataset changed since this experiment began.")
         if state.get("status") == "complete":
             return report
@@ -880,11 +883,16 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
         }
         for category in CATEGORIES:
             report["configuration"]["datasets"][category] = {
-                split: {
-                    "count": len(read_jsonl(experiment_dataset_paths(category, snapshot_root)[split])),
-                    "sha256": sha256_file(experiment_dataset_paths(category, snapshot_root)[split]),
-                }
-                for split in SPLITS
+                "source_revision": dataset_validation[category]["source_revision"],
+                "revision_pinned": dataset_validation[category]["revision_pinned"],
+                "manifest_sha256": dataset_validation[category]["manifest_sha256"],
+                **{
+                    split: {
+                        "count": len(read_jsonl(experiment_dataset_paths(category, snapshot_root)[split])),
+                        "sha256": sha256_file(experiment_dataset_paths(category, snapshot_root)[split]),
+                    }
+                    for split in SPLITS
+                },
             }
         state["report"] = report
         write_json(state_path, state)

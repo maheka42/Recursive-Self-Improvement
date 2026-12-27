@@ -1030,7 +1030,10 @@ class OfflineHarnessTests(unittest.TestCase):
                 patch.object(mmlu_pro_experiment, "LOG_DIR", log_dir),
                 patch.object(mmlu_pro_experiment, "HARNESS_DIR", harness_dir),
                 patch.object(mmlu_pro_experiment, "experiment_dataset_paths", side_effect=lambda category, snapshot: split_paths[category]),
-                patch.object(mmlu_pro_experiment, "validate_experiment_datasets", return_value={"math": {"valid": True}, "physics": {"valid": True}}),
+                patch.object(mmlu_pro_experiment, "validate_experiment_datasets", return_value={
+                    "math": {"valid": True, "manifest_sha256": "math-manifest", "source_revision": None, "revision_pinned": False},
+                    "physics": {"valid": True, "manifest_sha256": "physics-manifest", "source_revision": None, "revision_pinned": False},
+                }),
                 patch.object(mmlu_pro_experiment, "evaluate_splits", side_effect=mock_baseline),
                 patch.object(mmlu_pro_experiment, "run_variant", side_effect=mock_variant),
                 patch.object(mmlu_pro_experiment, "evaluate_final_test_pair", side_effect=mock_final),

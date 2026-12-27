@@ -697,7 +697,7 @@ def run_demo(delay=1.0):
 
     for category in CATEGORIES:
         category_report = report["datasets"][category]
-        final_dataset = dataset_paths(category, demo_root)["final_test"]
+        final_dataset = experiment_dataset_paths(category, demo_root)["final_test"]
         baseline_harness = experiment_dir / category / "baseline_harness.txt"
         save_harness(baseline_harness, starting_text)
         for variant in ("sim", "no_sim"):
@@ -731,7 +731,7 @@ def run_variant_demo(
     baselines = {}
     for split in ("search", "validation"):
         baseline_path = run_dir / f"demo_{category}_baseline_{split}.jsonl"
-        dataset_file = dataset_paths(category, demo_root)[split]
+        dataset_file = experiment_dataset_paths(category, demo_root)[split]
         evaluate(
             dataset_file,
             f"demo_{category}_baseline_{split}",
@@ -763,7 +763,7 @@ def run_variant_demo(
             }
 
     search_file = run_dir / f"demo_{category}_candidate_search.jsonl"
-    search_dataset = dataset_paths(category, demo_root)["search"]
+    search_dataset = experiment_dataset_paths(category, demo_root)["search"]
     evaluate(
         search_dataset,
         f"demo_{category}_candidate_search",
@@ -806,7 +806,7 @@ def run_variant_demo(
     save_harness(candidate_harness, candidate_text)
 
     candidate_validation_file = run_dir / f"demo_{category}_candidate_validation.jsonl"
-    validation_dataset = dataset_paths(category, demo_root)["validation"]
+    validation_dataset = experiment_dataset_paths(category, demo_root)["validation"]
     evaluate(
         validation_dataset,
         f"demo_{category}_candidate_validation",

@@ -1143,6 +1143,42 @@ class OfflineHarnessTests(unittest.TestCase):
                     [],
                 )
 
+    def test_demo_stops_before_revision_when_candidate_search_is_incomplete(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            demo_root = root / "demo"
+            category_root = demo_root / "math"
+            category_root.mkdir(parents=True)
+            for split in ("search", "validation", "final_test"):
+                write_jsonl(category_root / f"{split}.jsonl", [
+                    {"task_type": "multiple_choice", "question": f"{split} one", "options": ["a", "b", "c", "d"], "answer": "A"},
+                    {"task_type": "multiple_choice", "question": f"{split} two", "options": ["a", "b", "c", "d"], "answer": "A"},
+                ])
+            starting = root / "harness.txt"
+            starting.write_text("base harness", encoding="utf-8")
+            calls = []
+
+            def mock_evaluate(dataset, run_name, harness, output, **kwargs):
+                calls.append(run_name)
+                rows = result_rows(1, 1) if "candidate_search" in run_name else result_rows(2, 2)
+                write_jsonl(output, rows)
+                return 100
+
+            with (
+                patch.object(mmlu_pro_experiment, "evaluate", side_effect=mock_evaluate),
+                patch.object(mmlu_pro_experiment, "generate_edit") as generate_edit,
+            ):
+                report = mmlu_pro_experiment.run_variant_demo(
+                    "math", starting, root / "run", 0, "sim",
+                    demo_root=demo_root, experiment_id="exp", run_id="run",
+                )
+
+            self.assertTrue(report["interrupted"])
+            self.assertEqual(report["validation_status"], "INCONCLUSIVE")
+            self.assertIn("candidate_search", report["reason"])
+            generate_edit.assert_not_called()
+            self.assertEqual(len(calls), 3)
+
     def test_q16_baseline_and_candidate_paths_are_evaluated_separately(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

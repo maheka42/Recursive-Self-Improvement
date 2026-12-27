@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) Harness
 
-[![Offline tests](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml/badge.svg?branch=oss-readiness)](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml)
+[![Offline tests](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml)
 
 An experimental, evaluation-gated framework for improving an LLM harness while keeping model weights frozen. The system can propose changes to prompts, tools, workflow, and (in SIM runs) isolated experiment memory. It does not fine-tune or modify model weights.
 

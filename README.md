@@ -40,7 +40,9 @@ python -m src.download_mmlu_pro --output-dir data/snapshots/mmlu_pro_2026-12-27
 python -m src.validate_mmlu_pro --math-dir data/snapshots/mmlu_pro_2026-12-27/mmlu_pro_math --physics-dir data/snapshots/mmlu_pro_2026-12-27/mmlu_pro_physics
 ```
 
-The downloader requires the `datasets` package, which is included in `requirements.txt`. Never overwrite an existing snapshot. For an older snapshot whose manifest lacks hashes, create a separate v2 manifest and validate it:
+The downloader requires the `datasets` package, which is included in `requirements.txt`. It resolves the selected Hugging Face branch/tag (or current default) to an immutable commit SHA before downloading and records that SHA in each manifest. Pass `--revision <commit-or-tag>` to request a particular upstream revision. Never overwrite an existing snapshot.
+
+The checked-in Math/Physics datasets are older snapshots whose original manifests did not record a source revision or file hashes. Their v2 manifests preserve the original IDs and add verified local file hashes; they explicitly mark the upstream revision as unknown. For any other older snapshot whose manifest lacks hashes, create a separate v2 manifest and validate it:
 
 ```powershell
 python -m src.migrate_mmlu_manifest data/mmlu_pro_math

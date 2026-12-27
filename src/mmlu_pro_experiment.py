@@ -19,6 +19,7 @@ from src import model_config
 
 from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR
 from src.runner import evaluate
+from src.validate_mmlu_pro import validate_category
 
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -102,6 +103,26 @@ def experiment_dataset_paths(category, snapshot_root=None):
     if snapshot_root is None:
         return dataset_paths(category)
     return dataset_paths(category, Path(snapshot_root) / f"mmlu_pro_{category}")
+
+
+def validate_experiment_datasets(snapshot_root=None):
+    """Validate all three splits and their manifests before any model calls."""
+    summaries = {}
+    for category in CATEGORIES:
+        category_root = (
+            Path(snapshot_root) / f"mmlu_pro_{category}"
+            if snapshot_root is not None
+            else DATA_DIR / f"mmlu_pro_{category}"
+        )
+        v2_manifest = category_root / "dataset_manifest.v2.json"
+        manifest_path = v2_manifest if v2_manifest.is_file() else None
+        summaries[category] = validate_category(
+            category,
+            root=category_root,
+            expected_count=100,
+            manifest_path=manifest_path,
+        )
+    return summaries
 
 
 def evaluate_splits(
@@ -467,8 +488,15 @@ def run_variant(
             run_id=run_id,
         )
         try:
+            expected_validation_ids = set(range(
+                1,
+                len(read_jsonl(experiment_dataset_paths(category, snapshot_root)["validation"])) + 1,
+            ))
             fixed, broke, diff = validation_counts(
-                category, validation_baseline, validation_candidate
+                category,
+                validation_baseline,
+                validation_candidate,
+                expected_ids=expected_validation_ids,
             )
             validation_status = "COMPLETE"
             validation_coverage = None
@@ -808,21 +836,30 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
     experiment_dir = LOG_DIR / "mmlu_pro_full_runs" / experiment_id
     state_path = experiment_dir / "experiment_state.json"
     resume = experiment_dir.exists()
+    validate_experiment_datasets(snapshot_root)
     if resume:
         state = read_json(state_path)
         report = state["report"]
-        if report["configuration"].get("dataset_root") != snapshot_root:
+        configuration = report["configuration"]
+        if configuration.get("dataset_root") != snapshot_root:
             raise RuntimeError("The dataset root differs from the original experiment.")
-        if state.get("status") == "complete":
-            return report
-        starting_digest = report["configuration"]["starting_harness_sha256"]
-        if sha256_file(starting) != starting_digest:
-            raise RuntimeError("The source harness changed since this experiment began.")
         for category in CATEGORIES:
             for split in SPLITS:
                 dataset_file = experiment_dataset_paths(category, snapshot_root)[split]
-                if sha256_file(dataset_file) != report["configuration"]["datasets"][category][split]["sha256"]:
+                if sha256_file(dataset_file) != configuration["datasets"][category][split]["sha256"]:
                     raise RuntimeError(f"{category} {split} dataset changed since this experiment began.")
+        if state.get("status") == "complete":
+            return report
+        current_model = os.environ.get("CLOUDFLARE_MODEL") or model_config.DEFAULT_MODEL
+        if configuration.get("provider") != model_config.PROVIDER:
+            raise RuntimeError("The provider differs from the original experiment.")
+        if configuration.get("model") != current_model:
+            raise RuntimeError("The configured model differs from the original experiment.")
+        if configuration.get("acceptance_threshold") != get_acceptance_threshold():
+            raise RuntimeError("The acceptance threshold differs from the original experiment.")
+        starting_digest = report["configuration"]["starting_harness_sha256"]
+        if sha256_file(starting) != starting_digest:
+            raise RuntimeError("The source harness changed since this experiment began.")
     else:
         starting_text = starting.read_text(encoding="utf-8")
         state = {"status": "running", "baseline_run_ids": {}, "variants": {}}

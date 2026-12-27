@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and project discussions
+    url: https://github.com/maheka42/Recursive-Self-Improvement/discussions
+    about: Ask usage or design questions in Discussions rather than filing a bug.

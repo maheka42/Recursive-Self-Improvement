@@ -1,8 +1,7 @@
-"""Download and create reproducible MMLU-Pro Math search/held-out splits.
+"""Download and create reproducible MMLU-Pro Math and Physics splits.
 
-This writes only to data/mmlu_pro_math/ and never touches the GSM8K files.
-Requires the optional Hugging Face datasets package:
-    python -m pip install datasets
+This writes only to a newly reserved snapshot directory and never touches
+historical GSM8K or earlier MMLU-Pro snapshots. Requires Hugging Face datasets.
 """
 import hashlib
 import argparse

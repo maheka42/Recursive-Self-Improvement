@@ -1,0 +1,42 @@
+name: Offline tests
+
+on:
+  push:
+    branches: ["main", "rsi-sim", "oss-readiness"]
+  pull_request:
+    branches: ["main", "rsi-sim", "oss-readiness"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python-version }} / offline tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run offline test suite
+        env:
+          RSI_DISABLE_LIVE_API: "1"
+        run: python -m pytest -q

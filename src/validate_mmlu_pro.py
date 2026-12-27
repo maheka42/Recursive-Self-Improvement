@@ -1,4 +1,4 @@
-"""Validate the isolated MMLU-Pro Math splits."""
+"""Validate isolated MMLU-Pro Math and Physics dataset splits and manifests."""
 import json
 import hashlib
 import sys

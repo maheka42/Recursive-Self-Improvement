@@ -1,122 +1,128 @@
 # Recursive Self-Improvement (RSI) Harness
 
 [![Offline tests](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/maheka42/Recursive-Self-Improvement/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An experimental, evaluation-gated framework for improving an LLM harness while keeping model weights frozen. The system can propose changes to prompts, tools, workflow, and (in SIM runs) isolated experiment memory. It does not fine-tune or modify model weights.
+An open-source research prototype for **evaluation-gated, harness-level recursive self-improvement**. It explores whether an LLM-based system can improve the prompts and workflow around a model while keeping the underlying model weights frozen.
 
-Search failures may inform proposed edits. Validation alone decides acceptance using the configurable net-fix rule: `fixed - broke >= RSI_ACCEPTANCE_THRESHOLD` (default 6), where fixed is wrong-to-right and broke is right-to-wrong. Final-test data is evaluated only after decisions and is never used to generate, rank, or accept edits.
+The project does **not** fine-tune, train, or modify model weights. Its improvement surface is the harness: prompts, tools, workflow, and (in SIM experiments) structured experiment memory.
 
-**Research status:** this repository contains historical GSM8K records and an MMLU-Pro Math/Physics experiment pipeline. The latest MMLU-Pro demo artifacts are incomplete; no completed SIM-vs-no-SIM benchmark improvement is claimed. See [RESULTS.md](RESULTS.md).
+## How it works
 
-## Quick start
+The current MMLU-Pro track evaluates Math and Physics tasks through separate search, validation, and final-test splits.
+
+1. The baseline harness is evaluated on the search split.
+2. Search failures can inform proposed prompt/harness edits.
+3. Candidates are evaluated on validation data. An edit is accepted only when the configured net-fix rule passes: `fixed - broke >= RSI_ACCEPTANCE_THRESHOLD` (default: 6). Here, `fixed` means wrong-to-right and `broke` means right-to-wrong.
+4. SIM experiments store structured records of accepted and rejected edits, scoped to the experiment and variant.
+5. Final-test evaluation happens after optimization decisions. Final-test examples must never be used for edit generation, ranking, memory, or acceptance.
+
+The repository also retains a separate historical GSM8K workflow. Do not mix its data or historical records with MMLU-Pro results.
+
+## Research and verification status
+
+This repository contains the MMLU-Pro Math/Physics experiment pipeline, dataset manifests, SIM and no-SIM paths, offline regression tests, and historical GSM8K artifacts.
+
+**A completed MMLU-Pro SIM-versus-no-SIM benchmark improvement is not currently claimed.** Earlier demo artifacts are incomplete and include invalid responses/API errors; they are retained for debugging, not as benchmark evidence. Offline tests verify software behavior under mocks, not model performance.
+
+See:
+- [RESULTS.md](RESULTS.md) — what has and has not been demonstrated.
+- [docs/architecture.md](docs/architecture.md) — system components and data flow.
+- [docs/dataset_audit.md](docs/dataset_audit.md) — dataset provenance and split audit.
+- [docs/mmlu_pro_math.md](docs/mmlu_pro_math.md) — MMLU-Pro setup and methodology.
+
+## Get started
 
 Python 3.10 or newer is required.
 
-```powershell
+```bash
 git clone https://github.com/maheka42/Recursive-Self-Improvement.git
 cd Recursive-Self-Improvement
 python -m venv .venv
+```
+
+Activate the environment:
+
+```bash
+# Windows PowerShell
 .\.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies and run the offline tests:
+
+```bash
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install -r requirements-dev.txt
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -m pytest -q
 ```
 
-The offline tests do not require provider credentials and must not call a live model API. On macOS/Linux, activate the environment with `source .venv/bin/activate`; copy `.env.example` to `.env` only if `.env` does not already exist.
+The offline test suite does not require provider credentials and must not make live model/API calls.
 
-## Provider configuration
+## Configuration and live runs
 
-The current live evaluation client uses Cloudflare Workers AI. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in your local `.env` before an explicitly approved API-backed run. `CLOUDFLARE_MODEL` is configurable and defaults to `@cf/meta/llama-3.1-8b-instruct-fp8-fast`. `RSI_ACCEPTANCE_THRESHOLD` optionally overrides the default net-fix threshold.
+The current live evaluation client uses Cloudflare Workers AI. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in a local `.env` file only if you intend to run an API-backed experiment. `CLOUDFLARE_MODEL` selects the model, and `RSI_ACCEPTANCE_THRESHOLD` can override the default acceptance threshold.
 
-Never commit `.env`, tokens, or credentials. Live evaluation consumes provider quota and is intentionally separate from CI.
+Never commit `.env`, API tokens, or other secrets. Live runs consume provider quota. Do not run them as part of ordinary contribution testing or CI. Get explicit approval from the project maintainer before using shared/project API credentials or quota.
+
+## Current contribution opportunities
+
+New contributors can start with one of these scoped tasks. Please read the linked issue before changing code, and comment on the issue before beginning so work is not duplicated.
+
+| Issue | Contribution | Research context |
+| --- | --- | --- |
+| [#6 — Test experiment resume guards](https://github.com/maheka42/Recursive-Self-Improvement/issues/6) | Add offline tests proving that resume rejects changed datasets, manifests, model/configuration, thresholds, or starting harness state, while preserving valid completed work. | Reproducibility and controlled evaluation; see [OPRO](https://arxiv.org/abs/2309.03409) for optimization-over-prompts context. |
+| [#7 — Physics SIM/no-SIM controller tests](https://github.com/maheka42/Recursive-Self-Improvement/issues/7) | Add mocked integration tests for the Physics controller in both SIM and no-SIM modes, including acceptance, memory isolation, and final-test separation. | Compare against the broader ideas in [Promptbreeder](https://arxiv.org/abs/2309.16797) and [Reflexion](https://arxiv.org/abs/2303.11366); focus on testing this repository's own controller invariants. |
+| [#8 — Offline MMLU-Pro report audit](https://github.com/maheka42/Recursive-Self-Improvement/issues/8) | Build a local command that audits saved reports for coverage, duplicate/missing IDs, invalid rows, API errors, split identity, and required provenance—without calling a model. | Evaluation discipline and iterative feedback; see [Self-Refine](https://arxiv.org/abs/2303.17651) for related iterative-refinement context. |
+
+These papers are **background reading**, not claims that this implementation reproduces their methods. Contributors should read the paper relevant to their task and explain in the PR how their change relates to the project's actual design.
+
+More details and acceptance criteria are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Dataset preparation
 
-The MMLU-Pro downloader creates a new immutable snapshot directory. It prepares separate Math and Physics search, validation, and final-test splits, plus seven screening examples from search. It also writes manifests containing source IDs and SHA-256 hashes.
+The MMLU-Pro downloader creates a new immutable snapshot directory with separate Math and Physics search, validation, and final-test splits, plus manifests containing source IDs and SHA-256 hashes.
 
-```powershell
-python -m src.download_mmlu_pro --output-dir data/snapshots/mmlu_pro_2026-12-27
-python -m src.validate_mmlu_pro --math-dir data/snapshots/mmlu_pro_2026-12-27/mmlu_pro_math --physics-dir data/snapshots/mmlu_pro_2026-12-27/mmlu_pro_physics
+```bash
+python -m src.download_mmlu_pro --output-dir data/snapshots/mmlu_pro_<date>
+python -m src.validate_mmlu_pro --math-dir data/snapshots/mmlu_pro_<date>/mmlu_pro_math --physics-dir data/snapshots/mmlu_pro_<date>/mmlu_pro_physics
 ```
 
-The downloader requires the `datasets` package, which is included in `requirements.txt`. It resolves the selected Hugging Face branch/tag (or current default) to an immutable commit SHA before downloading and records that SHA in each manifest. Pass `--revision <commit-or-tag>` to request a particular upstream revision. Never overwrite an existing snapshot.
+Use a new output directory for each download. Never overwrite an existing snapshot. The downloader resolves the Hugging Face dataset revision to an immutable commit SHA and records it in the manifest. See the dataset guide for details.
 
-The checked-in Math/Physics datasets are older snapshots whose original manifests did not record a source revision or file hashes. Their v2 manifests preserve the original IDs and add verified local file hashes; they explicitly mark the upstream revision as unknown. For any other older snapshot whose manifest lacks hashes, create a separate v2 manifest and validate it:
+## Repository layout
 
-```powershell
-python -m src.migrate_mmlu_manifest data/mmlu_pro_math
-python -m src.migrate_mmlu_manifest data/mmlu_pro_physics
-python -m src.validate_mmlu_pro --math-manifest data/mmlu_pro_math/dataset_manifest.v2.json --physics-manifest data/mmlu_pro_physics/dataset_manifest.v2.json
-```
-
-See [the dataset and evaluation guide](docs/mmlu_pro_math.md) for provenance and split details.
-
-## Offline validation
-
-```powershell
-python -m pytest tests/test_offline.py -q
-python -m pytest tests/test_mmlu_pro.py -q
-python -m pytest -q
-```
-
-CI runs the offline test suite on Python 3.10, 3.11, and 3.12. It does not use provider credentials or perform live model calls.
-
-## Historical GSM8K workflow
-
-The original GSM8K harness, fixed datasets, clean-subset audit, and Q16 example are retained. Useful offline commands include:
-
-```powershell
-python -m src.validate_data
-python -m src.clean_dataset
-python -m src.clean_experiment
-python -m src.runner_q16
-python -m src.runner_q16 --candidate
-```
-
-The clean experiment replays cached baseline predictions through gates; it does not evaluate a new candidate prompt. See [docs/dataset_audit.md](docs/dataset_audit.md) and [docs/results.md](docs/results.md).
-
-## MMLU-Pro experiments
-
-The following commands make Cloudflare API requests. Run them only after reviewing the configured model and explicitly approving quota use:
-
-```powershell
-python -m src.mmlu_pro_experiment demo --delay 1
-python -m src.mmlu_pro_experiment full --delay 6
-```
-
-To select a downloaded snapshot, pass its parent directory:
-
-```powershell
-python -m src.mmlu_pro_experiment full --delay 6 --dataset-root data/snapshots/mmlu_pro_2026-12-27
-```
-
-A full run prints an `experiment_id`. Resume that exact interrupted run with:
-
-```powershell
-python -m src.mmlu_pro_experiment full --delay 6 --dataset-root data/snapshots/mmlu_pro_2026-12-27 --resume-experiment <EXPERIMENT_ID>
-```
-
-Resume verifies the starting harness and dataset hashes, retains completed per-question rows, and preserves earlier reports. Each run stores configuration, snapshots, state, harness versions, and reports under `logs/mmlu_pro_full_runs/<EXPERIMENT_ID>/`.
-
-## Repository map
-
-- `src/`: evaluation, experiment control, failure analysis, revision, SIM memory, and dataset utilities.
-- `data/`: fixed datasets and immutable MMLU-Pro snapshots.
-- `harness/`: active, candidate, and original backup prompts.
-- `experiments/`: Q16 example and recorded baseline.
-- `logs/`: historical runs, diagnostics, and experiment reports.
-- `docs/`: architecture, methodology, results, limitations, and dataset audits.
-- `tests/`: offline regression tests with mocked model responses.
-- `CONTRIBUTING.md`: contribution workflow and research constraints.
+- `src/` — evaluation, experiment control, failure analysis, revision, SIM memory, and dataset utilities.
+- `data/` — fixed datasets and immutable MMLU-Pro snapshots.
+- `harness/` — active, candidate, and original prompt versions.
+- `experiments/` — historical experiment examples and records.
+- `logs/` — historical runs, diagnostics, and experiment reports.
+- `docs/` — architecture, methodology, results, and dataset audits.
+- `tests/` — offline regression tests using mocked model responses.
+- `.github/` — CI workflow, issue forms, and pull-request template.
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md), browse issues labelled `good first issue` or `help wanted`, and open a pull request with offline test results.
+Contributions are welcome. Start with **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup, coding and testing expectations, research constraints, and the pull-request process.
 
-Current starter tasks:
-- [Test experiment resume guards](https://github.com/maheka42/Recursive-Self-Improvement/issues/6)
-- [Add Physics SIM/no-SIM controller integration tests](https://github.com/maheka42/Recursive-Self-Improvement/issues/7)
-- [Build an offline MMLU-Pro report audit command](https://github.com/maheka42/Recursive-Self-Improvement/issues/8)
+Useful links:
+- [Open issues](https://github.com/maheka42/Recursive-Self-Improvement/issues)
+- [Good first issues and help wanted](https://github.com/maheka42/Recursive-Self-Improvement/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+- [GitHub Actions / CI](https://github.com/maheka42/Recursive-Self-Improvement/actions)
+- [MIT License](LICENSE)
 
-Model weights must remain frozen; final-test data must remain isolated from optimization and acceptance.
+## Research guardrails
+
+- Keep model weights frozen. No fine-tuning or weight updates.
+- Keep tests offline and deterministic; mock provider/model calls.
+- Do not leak final-test data into prompts, optimizer inputs, SIM memory, candidate selection, or acceptance decisions.
+- Do not treat API errors, invalid outputs, incomplete demos, cached replays, or mock tests as benchmark scores.
+- Preserve experiment artifacts and dataset snapshots; do not overwrite prior runs.
+- Report limitations and incomplete coverage plainly.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

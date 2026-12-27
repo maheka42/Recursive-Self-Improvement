@@ -322,6 +322,16 @@ def summarize_validation_coverage(records, expected_ids):
     }
 
 
+def has_complete_coverage(records, expected_count):
+    expected_ids = set(range(1, expected_count + 1))
+    coverage = summarize_validation_coverage(records, expected_ids)
+    complete = not any(coverage[key] for key in (
+        "missing_predictions", "invalid_predictions", "api_errors",
+        "duplicate_question_ids", "unexpected_question_ids",
+    ))
+    return complete, {key: value for key, value in coverage.items() if key != "rows_by_id"}
+
+
 def validation_counts(category, baseline_file, candidate_file, expected_ids=None):
     if expected_ids is None:
         expected_ids = set(range(1, len(read_jsonl(dataset_paths(category)["validation"])) + 1))
@@ -674,6 +684,17 @@ def run_demo(delay=1.0):
                 uuid.uuid4().hex,
             ),
         }
+    if any(
+        variant_report.get("interrupted", False)
+        for category_report in report["datasets"].values()
+        for variant_report in category_report.values()
+    ):
+        report["status"] = "interrupted"
+        demo_report_path = experiment_dir / "experiment_report.json"
+        demo_report_path.parent.mkdir(parents=True, exist_ok=True)
+        demo_report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        return report
+
     for category in CATEGORIES:
         category_report = report["datasets"][category]
         final_dataset = dataset_paths(category, demo_root)["final_test"]
@@ -726,6 +747,20 @@ def run_variant_demo(
             read_jsonl(baseline_path),
             expected_count=len(read_jsonl(dataset_file)),
         )
+        complete, coverage = has_complete_coverage(
+            read_jsonl(baseline_path), len(read_jsonl(dataset_file))
+        )
+        if not complete:
+            return {
+                "experiment_id": experiment_id,
+                "run_id": run_id,
+                "baseline": baselines,
+                "validation_status": "INCONCLUSIVE",
+                "interrupted": True,
+                "reason": f"Baseline {split} coverage is incomplete.",
+                "coverage": {split: coverage},
+                "selected_harness": str(active_harness),
+            }
 
     search_file = run_dir / f"demo_{category}_candidate_search.jsonl"
     search_dataset = dataset_paths(category, demo_root)["search"]
@@ -743,6 +778,21 @@ def run_variant_demo(
     candidate_search_accuracy = accuracy(
         read_jsonl(search_file), expected_count=len(read_jsonl(search_dataset))
     )
+    search_complete, search_coverage = has_complete_coverage(
+        read_jsonl(search_file), len(read_jsonl(search_dataset))
+    )
+    if not search_complete:
+        return {
+            "experiment_id": experiment_id,
+            "run_id": run_id,
+            "baseline": baselines,
+            "candidate_search_accuracy": candidate_search_accuracy,
+            "validation_status": "INCONCLUSIVE",
+            "interrupted": True,
+            "reason": "Candidate search coverage is incomplete.",
+            "coverage": {"search": search_coverage},
+            "selected_harness": str(active_harness),
+        }
     failures = load_search_failures(search_file)
     edit, candidate_text, model = generate_edit(
         active_harness.read_text(encoding="utf-8"),
@@ -821,6 +871,7 @@ def run_variant_demo(
         "validation_coverage": validation_coverage,
         "acceptance_threshold": get_acceptance_threshold(),
         "selected_harness": str(active_harness),
+        "interrupted": validation_status != "COMPLETE",
     }
 
 

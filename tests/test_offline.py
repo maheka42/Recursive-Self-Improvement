@@ -1147,7 +1147,7 @@ class OfflineHarnessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             demo_root = root / "demo"
-            category_root = demo_root / "math"
+            category_root = demo_root / "mmlu_pro_math"
             category_root.mkdir(parents=True)
             for split in ("search", "validation", "final_test"):
                 write_jsonl(category_root / f"{split}.jsonl", [

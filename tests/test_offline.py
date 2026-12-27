@@ -413,7 +413,7 @@ class OfflineHarnessTests(unittest.TestCase):
 
     def test_saved_q3_records_distinguish_complete_and_truncated_answers(self):
         complete_response = "After two years the total is \\n+3,865.03.\n\n#### 3865.03"
-        truncated_response = "The yearly rate is 10%. Future value = 100\;\\frac{(1+r)^{n}-1}{r}=100\\"
+        truncated_response = r"The yearly rate is 10%. Future value = 100\;\\frac{(1+r)^{n}-1}{r}=100\\"
         self.assertEqual(runner.extract_answer(complete_response), "3865.03")
         self.assertIsNone(runner.extract_answer(truncated_response))
 

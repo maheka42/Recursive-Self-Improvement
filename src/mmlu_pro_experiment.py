@@ -593,7 +593,7 @@ def create_demo_splits(count=10, output_root=None):
     demo_root = Path(output_root) if output_root else DATA_DIR / "mmlu_pro_demo"
     for category in CATEGORIES:
         source = DATA_DIR / f"mmlu_pro_{category}"
-        target = demo_root / category
+        target = demo_root / f"mmlu_pro_{category}"
         target.mkdir(parents=True, exist_ok=True)
         for split in SPLITS:
             rows = read_jsonl(source / f"{split}.jsonl")[:count]

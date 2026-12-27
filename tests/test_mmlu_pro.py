@@ -204,6 +204,24 @@ class MMLUProTests(unittest.TestCase):
         self.assertEqual(resolve_dataset_revision("main", api=api), "a" * 40)
         self.assertEqual(api.asserted, ("TIGER-Lab/MMLU-Pro", "main"))
 
+    def test_checked_in_math_and_physics_snapshots_match_v2_manifests(self):
+        project_root = Path(__file__).resolve().parents[1]
+        for category in ("math", "physics"):
+            with self.subTest(category=category):
+                category_root = project_root / "data" / f"mmlu_pro_{category}"
+                manifest_path = category_root / "dataset_manifest.v2.json"
+                result = validate_category(
+                    category,
+                    root=category_root,
+                    expected_count=100,
+                    manifest_path=manifest_path,
+                )
+                self.assertTrue(result["valid"])
+                self.assertEqual(result["search_count"], 100)
+                self.assertEqual(result["validation_count"], 100)
+                self.assertEqual(result["final_test_count"], 100)
+                self.assertEqual(result["overlap_count"], 0)
+
     def test_existing_manifest_migrates_to_v2_without_modifying_datasets(self):
         from src.migrate_mmlu_manifest import migrate_manifest
 

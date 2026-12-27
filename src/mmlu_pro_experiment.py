@@ -19,6 +19,7 @@ from src import model_config
 
 from src.paths import DATA_DIR, HARNESS_DIR, LOG_DIR
 from src.runner import evaluate
+from src.validate_mmlu_pro import validate_category
 
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -102,6 +103,26 @@ def experiment_dataset_paths(category, snapshot_root=None):
     if snapshot_root is None:
         return dataset_paths(category)
     return dataset_paths(category, Path(snapshot_root) / f"mmlu_pro_{category}")
+
+
+def validate_experiment_datasets(snapshot_root=None):
+    """Validate all three splits and their manifests before any model calls."""
+    summaries = {}
+    for category in CATEGORIES:
+        category_root = (
+            Path(snapshot_root) / f"mmlu_pro_{category}"
+            if snapshot_root is not None
+            else DATA_DIR / f"mmlu_pro_{category}"
+        )
+        v2_manifest = category_root / "dataset_manifest.v2.json"
+        manifest_path = v2_manifest if v2_manifest.is_file() else None
+        summaries[category] = validate_category(
+            category,
+            root=category_root,
+            expected_count=100,
+            manifest_path=manifest_path,
+        )
+    return summaries
 
 
 def evaluate_splits(
@@ -301,6 +322,16 @@ def summarize_validation_coverage(records, expected_ids):
     }
 
 
+def has_complete_coverage(records, expected_count):
+    expected_ids = set(range(1, expected_count + 1))
+    coverage = summarize_validation_coverage(records, expected_ids)
+    complete = not any(coverage[key] for key in (
+        "missing_predictions", "invalid_predictions", "api_errors",
+        "duplicate_question_ids", "unexpected_question_ids",
+    ))
+    return complete, {key: value for key, value in coverage.items() if key != "rows_by_id"}
+
+
 def validation_counts(category, baseline_file, candidate_file, expected_ids=None):
     if expected_ids is None:
         expected_ids = set(range(1, len(read_jsonl(dataset_paths(category)["validation"])) + 1))
@@ -467,8 +498,15 @@ def run_variant(
             run_id=run_id,
         )
         try:
+            expected_validation_ids = set(range(
+                1,
+                len(read_jsonl(experiment_dataset_paths(category, snapshot_root)["validation"])) + 1,
+            ))
             fixed, broke, diff = validation_counts(
-                category, validation_baseline, validation_candidate
+                category,
+                validation_baseline,
+                validation_candidate,
+                expected_ids=expected_validation_ids,
             )
             validation_status = "COMPLETE"
             validation_coverage = None
@@ -555,7 +593,7 @@ def create_demo_splits(count=10, output_root=None):
     demo_root = Path(output_root) if output_root else DATA_DIR / "mmlu_pro_demo"
     for category in CATEGORIES:
         source = DATA_DIR / f"mmlu_pro_{category}"
-        target = demo_root / category
+        target = demo_root / f"mmlu_pro_{category}"
         target.mkdir(parents=True, exist_ok=True)
         for split in SPLITS:
             rows = read_jsonl(source / f"{split}.jsonl")[:count]
@@ -646,9 +684,20 @@ def run_demo(delay=1.0):
                 uuid.uuid4().hex,
             ),
         }
+    if any(
+        variant_report.get("interrupted", False)
+        for category_report in report["datasets"].values()
+        for variant_report in category_report.values()
+    ):
+        report["status"] = "interrupted"
+        demo_report_path = experiment_dir / "experiment_report.json"
+        demo_report_path.parent.mkdir(parents=True, exist_ok=True)
+        demo_report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        return report
+
     for category in CATEGORIES:
         category_report = report["datasets"][category]
-        final_dataset = dataset_paths(category, demo_root)["final_test"]
+        final_dataset = experiment_dataset_paths(category, demo_root)["final_test"]
         baseline_harness = experiment_dir / category / "baseline_harness.txt"
         save_harness(baseline_harness, starting_text)
         for variant in ("sim", "no_sim"):
@@ -682,7 +731,7 @@ def run_variant_demo(
     baselines = {}
     for split in ("search", "validation"):
         baseline_path = run_dir / f"demo_{category}_baseline_{split}.jsonl"
-        dataset_file = dataset_paths(category, demo_root)[split]
+        dataset_file = experiment_dataset_paths(category, demo_root)[split]
         evaluate(
             dataset_file,
             f"demo_{category}_baseline_{split}",
@@ -698,9 +747,23 @@ def run_variant_demo(
             read_jsonl(baseline_path),
             expected_count=len(read_jsonl(dataset_file)),
         )
+        complete, coverage = has_complete_coverage(
+            read_jsonl(baseline_path), len(read_jsonl(dataset_file))
+        )
+        if not complete:
+            return {
+                "experiment_id": experiment_id,
+                "run_id": run_id,
+                "baseline": baselines,
+                "validation_status": "INCONCLUSIVE",
+                "interrupted": True,
+                "reason": f"Baseline {split} coverage is incomplete.",
+                "coverage": {split: coverage},
+                "selected_harness": str(active_harness),
+            }
 
     search_file = run_dir / f"demo_{category}_candidate_search.jsonl"
-    search_dataset = dataset_paths(category, demo_root)["search"]
+    search_dataset = experiment_dataset_paths(category, demo_root)["search"]
     evaluate(
         search_dataset,
         f"demo_{category}_candidate_search",
@@ -715,6 +778,21 @@ def run_variant_demo(
     candidate_search_accuracy = accuracy(
         read_jsonl(search_file), expected_count=len(read_jsonl(search_dataset))
     )
+    search_complete, search_coverage = has_complete_coverage(
+        read_jsonl(search_file), len(read_jsonl(search_dataset))
+    )
+    if not search_complete:
+        return {
+            "experiment_id": experiment_id,
+            "run_id": run_id,
+            "baseline": baselines,
+            "candidate_search_accuracy": candidate_search_accuracy,
+            "validation_status": "INCONCLUSIVE",
+            "interrupted": True,
+            "reason": "Candidate search coverage is incomplete.",
+            "coverage": {"search": search_coverage},
+            "selected_harness": str(active_harness),
+        }
     failures = load_search_failures(search_file)
     edit, candidate_text, model = generate_edit(
         active_harness.read_text(encoding="utf-8"),
@@ -728,7 +806,7 @@ def run_variant_demo(
     save_harness(candidate_harness, candidate_text)
 
     candidate_validation_file = run_dir / f"demo_{category}_candidate_validation.jsonl"
-    validation_dataset = dataset_paths(category, demo_root)["validation"]
+    validation_dataset = experiment_dataset_paths(category, demo_root)["validation"]
     evaluate(
         validation_dataset,
         f"demo_{category}_candidate_validation",
@@ -793,6 +871,7 @@ def run_variant_demo(
         "validation_coverage": validation_coverage,
         "acceptance_threshold": get_acceptance_threshold(),
         "selected_harness": str(active_harness),
+        "interrupted": validation_status != "COMPLETE",
     }
 
 
@@ -808,21 +887,33 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
     experiment_dir = LOG_DIR / "mmlu_pro_full_runs" / experiment_id
     state_path = experiment_dir / "experiment_state.json"
     resume = experiment_dir.exists()
+    dataset_validation = validate_experiment_datasets(snapshot_root)
     if resume:
         state = read_json(state_path)
         report = state["report"]
-        if report["configuration"].get("dataset_root") != snapshot_root:
+        configuration = report["configuration"]
+        if configuration.get("dataset_root") != snapshot_root:
             raise RuntimeError("The dataset root differs from the original experiment.")
+        for category in CATEGORIES:
+            recorded_dataset = configuration["datasets"][category]
+            if recorded_dataset.get("manifest_sha256") != dataset_validation[category]["manifest_sha256"]:
+                raise RuntimeError(f"{category} dataset manifest changed since this experiment began.")
+            for split in SPLITS:
+                dataset_file = experiment_dataset_paths(category, snapshot_root)[split]
+                if sha256_file(dataset_file) != recorded_dataset[split]["sha256"]:
+                    raise RuntimeError(f"{category} {split} dataset changed since this experiment began.")
         if state.get("status") == "complete":
             return report
+        current_model = os.environ.get("CLOUDFLARE_MODEL") or model_config.DEFAULT_MODEL
+        if configuration.get("provider") != model_config.PROVIDER:
+            raise RuntimeError("The provider differs from the original experiment.")
+        if configuration.get("model") != current_model:
+            raise RuntimeError("The configured model differs from the original experiment.")
+        if configuration.get("acceptance_threshold") != get_acceptance_threshold():
+            raise RuntimeError("The acceptance threshold differs from the original experiment.")
         starting_digest = report["configuration"]["starting_harness_sha256"]
         if sha256_file(starting) != starting_digest:
             raise RuntimeError("The source harness changed since this experiment began.")
-        for category in CATEGORIES:
-            for split in SPLITS:
-                dataset_file = experiment_dataset_paths(category, snapshot_root)[split]
-                if sha256_file(dataset_file) != report["configuration"]["datasets"][category][split]["sha256"]:
-                    raise RuntimeError(f"{category} {split} dataset changed since this experiment began.")
     else:
         starting_text = starting.read_text(encoding="utf-8")
         state = {"status": "running", "baseline_run_ids": {}, "variants": {}}
@@ -843,11 +934,16 @@ def run_full(delay=1.0, resume_experiment_id=None, dataset_root=None):
         }
         for category in CATEGORIES:
             report["configuration"]["datasets"][category] = {
-                split: {
-                    "count": len(read_jsonl(experiment_dataset_paths(category, snapshot_root)[split])),
-                    "sha256": sha256_file(experiment_dataset_paths(category, snapshot_root)[split]),
-                }
-                for split in SPLITS
+                "source_revision": dataset_validation[category]["source_revision"],
+                "revision_pinned": dataset_validation[category]["revision_pinned"],
+                "manifest_sha256": dataset_validation[category]["manifest_sha256"],
+                **{
+                    split: {
+                        "count": len(read_jsonl(experiment_dataset_paths(category, snapshot_root)[split])),
+                        "sha256": sha256_file(experiment_dataset_paths(category, snapshot_root)[split]),
+                    }
+                    for split in SPLITS
+                },
             }
         state["report"] = report
         write_json(state_path, state)

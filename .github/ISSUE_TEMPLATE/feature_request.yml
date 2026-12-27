@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a focused improvement to the harness.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What limitation or contributor need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the smallest useful implementation.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: Keeps model weights frozen.
+        - label: Does not use final-test data for optimization or acceptance.
+        - label: Can be tested offline without paid/live API calls.

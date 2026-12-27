@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software in research, please cite the repository."
+type: software
+title: "Recursive Self-Improvement Harness"
+authors:
+  - family-names: Thabassum
+    given-names: Maheka
+repository-code: "https://github.com/maheka42/Recursive-Self-Improvement"
+license: MIT

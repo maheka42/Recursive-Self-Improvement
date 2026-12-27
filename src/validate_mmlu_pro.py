@@ -1,4 +1,4 @@
-"""Validate the isolated MMLU-Pro Math splits."""
+"""Validate isolated MMLU-Pro Math and Physics dataset splits and manifests."""
 import json
 import hashlib
 import sys
@@ -123,6 +123,9 @@ def validate_category(category, root=None, expected_count=100, manifest_path=Non
         "validation_count": len(rows_by_split["validation"]),
         "final_test_count": len(rows_by_split["final_test"]),
         "overlap_count": len(overlap),
+        "source_revision": manifest.get("source_revision"),
+        "revision_pinned": bool(manifest.get("revision_pinned", False)),
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "valid": True,
     }
 

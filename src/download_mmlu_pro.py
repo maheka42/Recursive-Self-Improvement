@@ -1,8 +1,7 @@
-"""Download and create reproducible MMLU-Pro Math search/held-out splits.
+"""Download and create reproducible MMLU-Pro Math and Physics splits.
 
-This writes only to data/mmlu_pro_math/ and never touches the GSM8K files.
-Requires the optional Hugging Face datasets package:
-    python -m pip install datasets
+This writes only to a newly reserved snapshot directory and never touches
+historical GSM8K or earlier MMLU-Pro snapshots. Requires Hugging Face datasets.
 """
 import hashlib
 import argparse
@@ -72,6 +71,18 @@ def write_jsonl(path, rows):
 
 def sha256_file(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def resolve_dataset_revision(revision=None, api=None):
+    """Resolve a branch/tag/default to an immutable Hugging Face commit SHA."""
+    if api is None:
+        from huggingface_hub import HfApi
+        api = HfApi()
+    info = api.dataset_info(DATASET_NAME, revision=revision)
+    resolved = getattr(info, "sha", None)
+    if not isinstance(resolved, str) or not resolved.strip():
+        raise RuntimeError("Hugging Face did not return an immutable dataset revision SHA.")
+    return resolved.strip()
 
 
 def build_splits(rows, seed=SEED, split_size=SPLIT_SIZE):
@@ -150,7 +161,12 @@ def normalize_record_for_category(row, category):
 def main():
     parser = argparse.ArgumentParser(description="Create immutable MMLU-Pro splits.")
     parser.add_argument("--output-dir", help="New, non-existing directory for this snapshot.")
+    parser.add_argument(
+        "--revision",
+        help="Optional Hugging Face branch, tag, or commit to resolve and pin for this snapshot.",
+    )
     args = parser.parse_args()
+    revision = resolve_dataset_revision(args.revision)
     snapshot_root = reserve_snapshot_dir(
         DATA_DIR / "snapshots", "mmlu_pro", args.output_dir
     )
@@ -161,7 +177,7 @@ def main():
             "Missing optional dependency. Install it with: python -m pip install datasets"
         ) from error
 
-    dataset = load_dataset(DATASET_NAME, split=SOURCE_SPLIT)
+    dataset = load_dataset(DATASET_NAME, split=SOURCE_SPLIT, revision=revision)
 
     math_search, heldout_math = build_splits(dataset)
     legacy_math_dir = snapshot_root / "legacy_mmlu_pro_math"
@@ -181,6 +197,8 @@ def main():
         manifest = {
             "dataset": DATASET_NAME,
             "source_split": SOURCE_SPLIT,
+            "source_revision": revision,
+            "revision_pinned": True,
             "category": category,
             "seed": SEED,
             "search_count": len(search),

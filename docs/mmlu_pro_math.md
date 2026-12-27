@@ -1,36 +1,49 @@
-# MMLU-Pro Math Dataset
+# MMLU-Pro Math and Physics Evaluation
 
-Phase 1 adds a separate MMLU-Pro Math evaluation dataset. It does not replace or rewrite GSM8K.
+The MMLU-Pro pipeline is a separate multiple-choice evaluation track. It does not replace or rewrite the historical GSM8K datasets.
 
 ## Source and selection
 
-- Hugging Face dataset: `TIGER-Lab/MMLU-Pro`
+- Upstream dataset: `TIGER-Lab/MMLU-Pro`
 - Source split: `test`
-- Category: `math`
+- Categories: `math` and `physics`
 - Selection seed: `42`
-- Search: 100 questions
-- Held-out: 100 different questions
+- Per category: 100 search, 100 validation, and 100 final-test questions
 - Screening: first 7 rows of the selected search split
 
-The downloader samples 200 unique Math-category questions using a fixed seed and writes the selected source IDs to `data/mmlu_pro_math/dataset_manifest.json`. Stable source IDs are derived from the category and normalized question text. Search and held-out source IDs must not overlap.
+The downloader samples unique questions independently for each category and split. Stable source IDs are derived from category and normalized question text. Each new category manifest records the ordered IDs, seed, counts, SHA-256 hash for each split, and the immutable Hugging Face commit SHA used for the download. The downloader resolves a requested branch/tag (or the current default) to a commit SHA before loading the dataset. Use `--revision <commit-or-tag>` to request a specific source revision.
 
-The downloader requires the optional Hugging Face `datasets` package. Install it with `python -m pip install datasets`.
+The validator checks record shape, category, option bounds, answer bounds, uniqueness, cross-split non-overlap, manifest IDs, and file hashes. The checked-in legacy snapshots have verified local file hashes in `dataset_manifest.v2.json`, but their original upstream revision is unknown; they are not claimed to be fully reproducible from the source repository.
 
 ## Files
 
-- `data/mmlu_pro_math/search.jsonl`
-- `data/mmlu_pro_math/heldout.jsonl`
-- `data/mmlu_pro_math/screening.jsonl`
-- `data/mmlu_pro_math/dataset_manifest.json`
+For each category directory (`data/mmlu_pro_math/` and `data/mmlu_pro_physics/`):
 
-Each row stores the question, options, correct answer letter, category, task type, source split, and stable source ID.
+- `search.jsonl`
+- `validation.jsonl`
+- `final_test.jsonl`
+- `screening.jsonl`
+- `dataset_manifest.json`
+
+The Math directory also retains an earlier `heldout.jsonl` file from the first Math-only phase. In the current checked-in snapshot it is byte-identical to `validation.jsonl`; it is a legacy duplicate, not a fourth independent split. The current experiment controller reads `validation.jsonl` and `final_test.jsonl`. Do not count the legacy alias as additional evaluation data.
 
 ## Evaluation behavior
 
-MMLU-Pro rows use `task_type: multiple_choice`. The runner formats the options into the user prompt and extracts one option label (A-J). GSM8K remains the default numeric task and retains its existing numeric parser.
+MMLU-Pro rows use `task_type: multiple_choice`. The runner includes options in the prompt and extracts one answer label (A-J). GSM8K remains the numeric task and retains its numeric parser.
 
-Dataset preparation and validation are offline after the dataset is downloaded by Hugging Face. Model evaluation is a separate API-backed operation and is not run by the downloader or validator.
+The MMLU-Pro experiment controller evaluates Math and Physics separately. Within each category it compares SIM and no-SIM variants from the same starting harness. Search failures can inform proposed edits; complete validation determines acceptance. Final-test evaluation occurs only after a variant has selected its harness.
+
+## Commands
+
+Dataset download and validation do not call the model API:
+
+```powershell
+python -m src.download_mmlu_pro --output-dir data/snapshots/mmlu_pro_YYYY-MM-DD
+python -m src.validate_mmlu_pro --math-dir data/snapshots/mmlu_pro_YYYY-MM-DD/mmlu_pro_math --physics-dir data/snapshots/mmlu_pro_YYYY-MM-DD/mmlu_pro_physics
+```
+
+The downloader requires the Hugging Face `datasets` package. Model evaluation is separate and uses Cloudflare Workers AI; demo/full commands consume API quota. Run them only after explicit approval.
 
 ## Reproducibility caveat
 
-The source dataset's `test` split can change if its upstream revision changes. The manifest records selected IDs and the seed; retain the downloaded JSONL files and manifest as the authoritative snapshot used for an experiment. For long-term exact reproduction, pin the Hugging Face dataset revision in a future dataset-refresh change.
+The upstream dataset's test split may change. Keep the downloaded JSONL files and manifest together as the authoritative snapshot. The manifest records selected IDs and file hashes, but the upstream dataset revision is not yet pinned. Pinning that revision is a future reproducibility improvement.

@@ -55,6 +55,8 @@ def migrate_manifest(dataset_dir, output_path=None):
 
     manifest.update({
         "manifest_version": 2,
+        "source_revision": manifest.get("source_revision"),
+        "revision_pinned": bool(manifest.get("source_revision")),
         "search_count": counts["search"],
         "validation_count": counts["validation"],
         "final_test_count": counts["final_test"],

@@ -112,4 +112,11 @@ Resume verifies the starting harness and dataset hashes, retains completed per-q
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md), browse issues labelled `good first issue` or `help wanted`, and open a pull request with offline test results. Model weights must remain frozen; final-test data must remain isolated from optimization and acceptance.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md), browse issues labelled `good first issue` or `help wanted`, and open a pull request with offline test results.
+
+Current starter tasks:
+- [Test experiment resume guards](https://github.com/maheka42/Recursive-Self-Improvement/issues/6)
+- [Add Physics SIM/no-SIM controller integration tests](https://github.com/maheka42/Recursive-Self-Improvement/issues/7)
+- [Build an offline MMLU-Pro report audit command](https://github.com/maheka42/Recursive-Self-Improvement/issues/8)
+
+Model weights must remain frozen; final-test data must remain isolated from optimization and acceptance.

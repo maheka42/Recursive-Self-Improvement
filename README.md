@@ -19,11 +19,11 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -m pytest -q
 ```
 
-The offline tests do not require provider credentials and must not call a live model API. On macOS/Linux, activate the environment with `source .venv/bin/activate`; copy `.env.example` to `.env` using `cp`.
+The offline tests do not require provider credentials and must not call a live model API. On macOS/Linux, activate the environment with `source .venv/bin/activate`; copy `.env.example` to `.env` only if `.env` does not already exist.
 
 ## Provider configuration
 

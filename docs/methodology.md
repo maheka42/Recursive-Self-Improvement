@@ -1,19 +1,37 @@
 # Methodology
 
-The project uses fixed local datasets: 30 questions in `data/search.jsonl`, 30 distinct questions in `data/heldout.jsonl`, and a 7-question screening subset in `data/search_7.jsonl`. The data validator checks record shape, counts, duplicates, and search/held-out overlap.
+This repository contains two related but distinct evaluation tracks: the historical GSM8K harness workflow and the newer MMLU-Pro Math/Physics harness experiment. Their datasets, parsers, logs, and claims must not be mixed.
 
-The clean datasets are reproducible subsets built from explicit dataset/question IDs in `data/clean_exclusions.json`. Incorrectness by itself is not a removal rule. `src/clean_experiment.py` uses cached baseline predictions as an identity mock so stage order and rejection behavior can be verified without a network call; these replays do not measure a candidate prompt.
+## Frozen-model RSI
 
-For every candidate, the screening stage must produce seven unique, complete, error-free results and score exactly 7/7. Any score below 7/7 rejects the candidate without a search run. A screening API error, missing prediction, duplicate ID, or incomplete result set marks the round `INTERRUPTED`, not rejected.
+The model weights remain unchanged. Candidate improvements are limited to harness instructions, tools, workflow, and (for SIM runs) experiment memory. A run records its model, starting harness, dataset snapshot, split identities, and experiment/run identifiers.
 
-After screening, the search stage requires 30 complete, unique, error-free results and at least 29 correct (strictly above the 28/30 baseline). Only then does held-out evaluation run; it requires 30 complete, unique, error-free results and at least 29 correct. No average-score substitution or incomplete-run denominator is used. Promotion copies the candidate to the active path only after every gate passes.
+Search data may be used to diagnose failures and propose candidate edits. Validation compares baseline and candidate on the same fixed questions. Acceptance uses the configurable net-fix rule:
 
-Diagnosis is restricted to observed search or screening failures and asks for evidence-backed categories. Revision proposes one instruction based on those diagnoses, rejects empty or duplicate instructions, and writes only the candidate file. Offline tests mock all model responses; they do not consume API quota. API-backed evaluation is a separate, explicit operation.
+`fixed - broke >= RSI_ACCEPTANCE_THRESHOLD`
 
-## MMLU-Pro Math evaluation
+where fixed counts wrong-to-right transitions and broke counts right-to-wrong transitions. The default threshold is 6. An incomplete, duplicated, invalid, or API-error validation result is inconclusive and cannot be accepted.
 
-MMLU-Pro Math is a separate multiple-choice task and is stored under `data/mmlu_pro_math/`. Its downloader selects 100 search and 100 held-out questions from the upstream `TIGER-Lab/MMLU-Pro` test split, restricted to category `math`, with seed 42. A seven-question screening subset is taken from the beginning of the selected search set. Stable source IDs are recorded in the dataset manifest and checked for duplicates and cross-split overlap.
+Final-test data is evaluated only after candidate decisions. It must never enter prompt generation, SIM memory, candidate ranking, or acceptance logic. SIM and no-SIM variants start from the same harness and use the same dataset and model settings within a comparison.
 
-The runner selects its answer parser from each record's `task_type`. GSM8K remains numeric; MMLU-Pro answers are normalized to option labels A-J and the options are included in the model prompt. MMLU-Pro baselines and experiment artifacts are stored separately under `logs/mmlu_pro_math/`. The experiment entry point reuses the existing screening, search, held-out, and promotion gates, with the screening count configurable. Dataset download/validation do not call the model API; the explicit `baseline` and `experiment` commands do.
+## Historical GSM8K workflow
 
-The upstream dataset revision is not pinned in this phase. Keep the generated JSONL files and manifest together as the snapshot for an experiment; pinning an upstream revision is a future reproducibility improvement.
+The original fixed GSM8K datasets contain 30 search questions, 30 held-out questions, and a seven-question screening subset. The validator checks record shape, counts, duplicates, and search/held-out overlap.
+
+The clean datasets are reproducible subsets built from explicit source question IDs in `data/clean_exclusions.json`. Incorrectness alone is not a removal criterion. `src/clean_experiment.py` replays cached baseline predictions through the staged gates as an identity mock; it does not call a model or measure candidate-prompt performance.
+
+The historical gate requires a complete 7/7 screening result, then at least 29/30 search and 29/30 held-out. Incomplete output or API errors interrupt the round rather than being treated as ordinary wrong answers. These historical thresholds are separate from the MMLU-Pro validation net-fix threshold.
+
+## MMLU-Pro Math and Physics
+
+The MMLU-Pro track uses the upstream `TIGER-Lab/MMLU-Pro` test split and selects 100 questions per split for each category: Math and Physics. The three disjoint splits are search, validation, and final_test. A seven-question screening subset is selected from the beginning of search. Selection uses a fixed seed (42), stable source IDs, and a manifest with per-split SHA-256 hashes.
+
+The runner uses multiple-choice parsing for MMLU-Pro and retains numeric parsing for GSM8K. Search failures may inform one proposed instruction. Baseline and candidate validation rows are matched by question ID before computing fixed/broke counts. A missing prediction, invalid response, API error, duplicate ID, or unexpected ID makes validation inconclusive.
+
+The SIM variant can retrieve relevant accepted and rejected prior edit records from its experiment-scoped memory. The no-SIM variant receives no such memory. Memory is isolated by experiment, dataset, and variant. Final-test outputs are written after selection and are not fed back into the experiment.
+
+Dataset download and validation do not call the model API. The explicit demo and full experiment commands do call the configured provider and can consume quota.
+
+## Reproducibility and reporting
+
+Retain the dataset JSONL files and their manifest together. Do not overwrite snapshots or experiment artifacts. A run is benchmark evidence only when it completes with full, matching evaluation coverage and the same comparison conditions for baseline and candidate. Offline tests validate software behavior with mocked responses; they are not benchmark measurements.

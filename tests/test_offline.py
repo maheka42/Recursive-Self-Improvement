@@ -1175,7 +1175,7 @@ class OfflineHarnessTests(unittest.TestCase):
 
             self.assertTrue(report["interrupted"])
             self.assertEqual(report["validation_status"], "INCONCLUSIVE")
-            self.assertIn("candidate_search", report["reason"])
+            self.assertIn("Candidate search", report["reason"])
             generate_edit.assert_not_called()
             self.assertEqual(len(calls), 3)
 

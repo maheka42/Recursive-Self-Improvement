@@ -1,7 +1,7 @@
 # Limitations
 
 - The MMLU-Pro Math and Physics splits contain 100 questions each for search, validation, and final-test. This is a controlled development sample, not a substitute for reporting results on the full benchmark.
-- The upstream Hugging Face dataset revision is not yet pinned. Local JSONL snapshots and SHA-256 manifests preserve the exact selected data after download, but recreating the same selection from a changed upstream revision may not be possible.
+- New downloads resolve and record an immutable Hugging Face dataset commit SHA. The checked-in legacy Math/Physics snapshots have verified local file hashes, but their original upstream revision is unknown; reproducing their exact source selection from Hugging Face is not guaranteed.
 - The first Math-only phase left a legacy `heldout.jsonl` file that is byte-identical to `validation.jsonl`. It is documented as an alias and must not be counted as an independent split.
 - Historical MMLU-Pro demo runs are incomplete and include invalid responses and API errors. They are retained for debugging and are not complete benchmark results.
 - No completed, comparable SIM-versus-no-SIM MMLU-Pro benchmark improvement is currently claimed.
